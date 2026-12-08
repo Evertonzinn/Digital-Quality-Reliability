@@ -32,3 +32,15 @@ def scan_page(page):
         return page.evaluate(EVALUATE, {'version':AXE_VERSION})
     except Exception:
         return {'state':'INCONCLUSIVE'}
+
+
+def read_elements(page, checks):
+    """Presence only; no actions, page values or text are returned."""
+    results=[]
+    for check in checks[:10]:
+        try:
+            count=page.locator('css='+check['selector']).count()
+        except Exception:
+            count=None
+        results.append({'id':check['id'],'count':count})
+    return results
