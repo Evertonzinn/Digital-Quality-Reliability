@@ -54,14 +54,19 @@ class PinnedHTTPS(http.client.HTTPSConnection):
         super().__init__(host, port=443, timeout=4, context=ssl.create_default_context())
         self.address = address
         self.tls_evidence = None
+        self.phase_ms = {}
 
     def connect(self):
         # Numeric IPv4 socket; no second DNS lookup. TLS validates the original name.
         raw = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             raw.settimeout(self.timeout)
+            started = time.monotonic()
             raw.connect((self.address, 443))
+            self.phase_ms['tcp_ms'] = elapsed_ms(started)
+            started = time.monotonic()
             self.sock = self._context.wrap_socket(raw, server_hostname=self.host)
+            self.phase_ms['tls_ms'] = elapsed_ms(started)
             self.tls_evidence = certificate_evidence(self.sock)
         except BaseException:
             raw.close()
@@ -87,18 +92,28 @@ def certificate_evidence(sock):
         return None
 
 
+def elapsed_ms(started):
+    return round((time.monotonic()-started)*1000, 3)
+
+
 def probe(host):
     started = time.monotonic()
     address = code = None
     conn = None
     evidence = {}
+    timings = {}
     try:
         host = hostname(host)
+        phase_start = time.monotonic()
         address = public_ipv4(host, evidence)
+        timings['dns_ms'] = elapsed_ms(phase_start)
         conn = PinnedHTTPS(host, address)
-        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.9', 'Connection': 'close', 'Accept': '*/*'})
+        conn.connect()
+        phase_start = time.monotonic()
+        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.11', 'Connection': 'close', 'Accept': '*/*'})
         with conn.getresponse() as response:
             code = response.status
+            timings['headers_ms'] = elapsed_ms(phase_start)
         if 200 <= code < 300:
             state = 'OK'
         elif 300 <= code < 400:
@@ -120,10 +135,15 @@ def probe(host):
         state = 'NETWORK_ERROR'
     finally:
         if conn is not None:
+            phases = getattr(conn, 'phase_ms', None)
+            if isinstance(phases, dict):
+                timings.update(phases)
             tls = getattr(conn, 'tls_evidence', None)
             if isinstance(tls, dict):
                 evidence['tls'] = tls
             conn.close()
+    if timings:
+        evidence['timings'] = timings
     return {'status': state, 'http': code, 'ip': address, 'duration_ms': round((time.monotonic()-started)*1000), 'evidence': evidence}
 
 
