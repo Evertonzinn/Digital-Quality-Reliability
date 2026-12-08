@@ -202,7 +202,10 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/conversion/receipt': return self.reply(200,conversion.receipt(s.availability,d.get('id'),d.get('token'),d.get('event_id')))
             if path=='/api/portfolio/clients': return self.reply(201,{'id':portfolio.create(s.availability,d.get('name'))})
             if path=='/api/portfolio/assign':
-                portfolio.assign(s.availability,d.get('host'),d.get('client_id')); return self.reply(200,{'ok':True})
+                if not s.browser.lock.acquire(blocking=False): raise ValueError('Aguarde o término da renderização.')
+                try: portfolio.assign(s.availability,d.get('host'),d.get('client_id'))
+                finally: s.browser.lock.release()
+                return self.reply(200,{'ok':True})
             if path=='/api/portfolio/archive':
                 portfolio.archive(s.availability,d.get('id')); return self.reply(200,{'ok':True})
             if path=='/api/browser/run': return self.reply(201,s.browser.run(d.get('host'),d.get('confirmed')))
