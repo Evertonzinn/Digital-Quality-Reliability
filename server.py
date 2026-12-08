@@ -119,6 +119,8 @@ class Store:
             if not c.execute("UPDATE incidents SET status='ACK',updated_at=? WHERE id=? AND status='OPEN'",(now(),iid)).rowcount: raise ValueError('Incidente não está aberto.')
 
 class Handler(BaseHTTPRequestHandler):
+    @property
+    def store(self): return getattr(self, "context", self.server).store
     def log_message(self,*args): pass
     def valid_host(self): return self.headers.get('Host') in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}')
     def reply(self,status,data,ctype='application/json; charset=utf-8',attachment=None):
@@ -128,24 +130,24 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid_host(): return self.reply(403,{'error':'Host não permitido'})
         path=urlsplit(self.path).path
-        if path=='/api/state': return self.reply(200,self.server.store.snapshot())
+        if path=='/api/state': return self.reply(200,self.store.snapshot())
         if path=='/api/availability':
-            data=self.server.store.availability.snapshot(); data['browser']=self.server.store.browser.snapshot()
-            with connect(self.server.store.path) as c:
+            data=self.store.availability.snapshot(); data['browser']=self.store.browser.snapshot()
+            with connect(self.store.path) as c:
                 c.execute('BEGIN')
                 data['conversion']=conversion.snapshot(c); data['portfolio']=portfolio.snapshot(c)
             return self.reply(200,data)
-        if path=='/api/browser': return self.reply(200,self.server.store.browser.snapshot())
+        if path=='/api/browser': return self.reply(200,self.store.browser.snapshot())
         m=re.fullmatch(r'/api/browser/(\d{1,9})/screenshot',path)
         if m:
-            try: return self.reply(200,self.server.store.browser.screenshot(int(m[1])),'image/png')
+            try: return self.reply(200,self.store.browser.screenshot(int(m[1])),'image/png')
             except KeyError: return self.reply(404,{'error':'Evidência indisponível'})
         if path=='/api/availability/history':
             try:
                 q=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
                 if set(q)!={'host','hours'} or any(len(v)!=1 for v in q.values()):
                     raise ValueError('Informe host e período.')
-                return self.reply(200,history(self.server.store.availability,q['host'][0],int(q['hours'][0])))
+                return self.reply(200,history(self.store.availability,q['host'][0],int(q['hours'][0])))
             except ValueError as e: return self.reply(400,{'error':str(e)})
             except KeyError: return self.reply(404,{'error':'Monitor não encontrado'})
             except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência'})
@@ -154,7 +156,7 @@ class Handler(BaseHTTPRequestHandler):
                 q=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
                 if set(q)!={'host'} or len(q['host'])!=1:
                     raise ValueError('Informe um monitor.')
-                return self.reply(200,transport_history(self.server.store.availability,q['host'][0]))
+                return self.reply(200,transport_history(self.store.availability,q['host'][0]))
             except ValueError as e: return self.reply(400,{'error':str(e)})
             except KeyError: return self.reply(404,{'error':'Monitor não encontrado'})
             except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência'})
@@ -163,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
                 q=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
                 if set(q)!={'host','hours'} or any(len(v)!=1 for v in q.values()):
                     raise ValueError('Informe host e período.')
-                return self.reply(200,performance_history(self.server.store.availability,q['host'][0],int(q['hours'][0])))
+                return self.reply(200,performance_history(self.store.availability,q['host'][0],int(q['hours'][0])))
             except ValueError as e: return self.reply(400,{'error':str(e)})
             except KeyError: return self.reply(404,{'error':'Monitor não encontrado'})
             except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência'})
@@ -172,7 +174,7 @@ class Handler(BaseHTTPRequestHandler):
                 q=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
                 if set(q)!={'host','hours'} or any(len(v)!=1 for v in q.values()):
                     raise ValueError('Informe host e período.')
-                data=report_data(self.server.store.availability,q['host'][0],int(q['hours'][0]))
+                data=report_data(self.store.availability,q['host'][0],int(q['hours'][0]))
                 return self.reply(200,pdf_report(data),'application/pdf',attachment='dqr-relatorio-https.pdf')
             except ValueError as e: return self.reply(400,{'error':str(e)})
             except KeyError: return self.reply(404,{'error':'Monitor não encontrado'})
@@ -191,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=4096: raise ValueError('Corpo inválido')
-            d=json.loads(self.rfile.read(n)); path=urlsplit(self.path).path; s=self.server.store
+            d=json.loads(self.rfile.read(n)); path=urlsplit(self.path).path; s=self.store
             if not isinstance(d,dict): raise ValueError('Objeto obrigatório')
             if path=='/api/conversion/checks': return self.reply(201,{'id':conversion.add_check(s.availability,d.get('host'),d.get('name'),d.get('selector'),d.get('confirmed'))})
             if path=='/api/conversion/checks/archive':
