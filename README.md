@@ -1,4 +1,4 @@
-# DQR — Digital Quality & Reliability | Workspace 0.6
+# DQR — Digital Quality & Reliability | Workspace 0.7
 
 **Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4.1 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
 
@@ -99,3 +99,13 @@ Os 29 testes Python incluem oito testes do scheduler (rede externa simulada). Te
 ## Incremento 0.6 — histórico HTTPS
 
 Acesse **Histórico HTTPS**, escolha um monitor e período (1h, 24h, 7d ou 30d). Atualize para consultar todas as medições armazenadas no período, não apenas as últimas 100 do painel. As últimas 100 são exibidas em tabela. Taxa de sucesso = OK / (OK + HTTP_ERROR + TLS_ERROR + NETWORK_ERROR + TIMEOUT). REDIRECT, BLOCKED e INCONCLUSIVE são indefinidos, excluídos do denominador; sem resultados conclusivos não há percentual. Latência mínima, média, máxima e P95 (posto mais próximo) incluem somente respostas 2xx; duração inclui DNS, conexão e TLS. Faixas sem medição ficam cinza; não representam uptime nem downtime. Vermelho indica pelo menos uma falha, amarelo indica indefinido sem falha, verde indica apenas sucessos observados, não cobertura integral. Não há inferência de uptime temporal, SLA ou disponibilidade global. Atualização do histórico é manual. Nenhuma migração de dados ou alteração no agendador. Limite global de 10 mil medições permanece; retenção será tratada separadamente. Para rollback, use a versão 0.5 (mesmo esquema) com backup feito com o processo parado.
+
+## Incremento 0.7 — TLS e DNS Intelligence
+
+Abra **TLS e DNS** e selecione um monitor. A coleta ocorre na mesma verificação HTTPS manual ou agendada, sem requisições adicionais. Após atualizar, execute uma nova verificação autorizada: medições legadas permanecem intactas, mas não têm os novos metadados. A tabela aditiva `availability_transport` vincula evidência à execução por FK; a inserção ocorre na mesma transação da medição. Nenhuma carga automática de dados.
+
+O painel exibe o certificado folha validado pelo contexto TLS padrão (cadeia e hostname), emissor, titular, datas de validade, protocolo negociado e fingerprint SHA-256. Validade restante calculada no momento da consulta em UTC: expirado (<=0s), crítico (até 7 dias), atenção (até 30 dias), válido acima de 30 dias. Dias inteiros por piso. O último certificado validado é distinguido de falhas posteriores; não se desativa validação para obter um certificado inválido. Erros de validação de certificado registrados quando disponíveis. A validade temporal de certificado anterior não garante validade do certificado atualmente servido.
+
+DNS mostra o conjunto de IPv4 públicos retornados pelo resolvedor local, não um levantamento autoritativo de todos os RRsets. A conexão permanece pinada ao IP aprovado, com SNI e validação do hostname. Não consulta AAAA, MX, TXT, NS ou CNAME explicitamente. Mudanças no conjunto observado ou fingerprint geram histórico informativo, não incidentes automáticos; rotação CDN/certificado pode ser legítima. A última tentativa e a data da última evidência são distintas. Até 50 mudanças exibidas; total calculado sobre todas as medições retidas. Limite de 10 mil verificações, escopo local, sem autenticação ou SLA. Nenhuma porta adicional.
+
+Backup antes do update com servidor parado. Rollback: use uma cópia do backup pré-0.7 com o commit `a3465c0e0fdf766749566ccd982e44f15d0b095f`. Próximo incremento: Incident Detection Engine.

@@ -11,6 +11,7 @@ from lab.lab import LabServer, MODES
 from availability import Availability
 from scheduler import Scheduler
 from history import history
+from transport import transport_history
 
 ROOT = Path(__file__).resolve().parent
 LABELS = {'healthy':'Entrega correta','silent_drop':'Descarte silencioso','wrong_id':'Identificador divergente','form_rejected':'Formulário rejeitado','destination_unavailable':'Destino indisponível','duplicate':'Entrega duplicada'}
@@ -123,6 +124,15 @@ class Handler(BaseHTTPRequestHandler):
                 if set(q)!={'host','hours'} or any(len(v)!=1 for v in q.values()):
                     raise ValueError('Informe host e período.')
                 return self.reply(200,history(self.server.store.availability,q['host'][0],int(q['hours'][0])))
+            except ValueError as e: return self.reply(400,{'error':str(e)})
+            except KeyError: return self.reply(404,{'error':'Monitor não encontrado'})
+            except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência'})
+        if path=='/api/availability/transport':
+            try:
+                q=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=1)
+                if set(q)!={'host'} or len(q['host'])!=1:
+                    raise ValueError('Informe um monitor.')
+                return self.reply(200,transport_history(self.server.store.availability,q['host'][0]))
             except ValueError as e: return self.reply(400,{'error':str(e)})
             except KeyError: return self.reply(404,{'error':'Monitor não encontrado'})
             except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência'})
