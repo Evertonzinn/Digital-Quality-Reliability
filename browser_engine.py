@@ -15,9 +15,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from availability import hostname
 from browser_fetch import request_target
+from accessibility import normalize_audit
 
 ROOT = Path(__file__).resolve().parent
-IMAGE = 'dqr-browser:0.10'
+IMAGE = 'dqr-browser:0.13'
 MAX_RUNS = 100
 MAX_WIRE = 3_000_000
 COUNTERS = ('requests','blocked','failed','http_errors','js_errors')
@@ -103,6 +104,7 @@ def normalize_result(value):
     if not nav: state='FAILED' if http is not None and http>=400 else 'INCONCLUSIVE'
     elif not body or not png or any(out[k] for k in ('blocked','failed','http_errors','js_errors')): state='PARTIAL'
     else: state='RENDERED'
+    out['accessibility'] = normalize_audit(value.get('accessibility'), state == 'RENDERED') if nav and body else normalize_audit(None,False)
     return state,out,png
 
 

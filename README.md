@@ -242,3 +242,23 @@ Atualize com `git pull --ff-only`, mantenha o banco e a chave local, execute `py
 Instale a dependência opcional para PDF no Debian: `sudo apt install python3-reportlab`. O monitoramento permanece funcional sem ela. Em **Relatório**, selecione monitor e período e clique em Baixar relatório PDF. A API `/api/reports/https.pdf?host=example.com&hours=24` retorna um PDF gerado em memória, sem salvar arquivos no servidor ou realizar novas requisições. O relatório usa uma transação de leitura consistente, apenas dados reais HTTPS do monitor selecionado, com timestamps UTC. Não inclui credenciais, screenshots, jornadas sintéticas ou dados de outros monitores.
 
 A taxa de sucesso é amostral, não uptime temporal. Faixas sem dados ficam cinza; a decomposição usa medições completas 2xx. TLS é a última validação no período, não uma confirmação atual. Incidentes são os confirmados até o fim do intervalo e que intersectam o período. A listagem limita-se aos 20 incidentes e 15 medições mais recentes, com totais explícitos. Recomendações são condicionais, sem afirmações de causa raiz. A versão permanece local e sem autenticação. Não há migração de esquema. Para rollback, pare o processo e retorne à versão anterior preservando banco e chave.
+
+## Incremento 0.13 — Accessibility Intelligence (experimental)
+
+A mesma renderização manual autorizada executa axe-core 4.14.1 (asset local da imagem Docker) com regras etiquetadas WCAG 2.0/2.1 A/AA e 2.2 AA. O painel **Acessibilidade** mostra regras com violações, revisão manual, impacto, quantidade de elementos e amostras de seletores. O PDF inclui somente a auditoria da última renderização do monitor dentro do período escolhido, sem executar testes adicionais. Não há migração destrutiva: os resultados são guardados no JSON da renderização existente.
+
+**Atualize a imagem do navegador:** a versão anterior 0.10 não contém o scanner. O motor HTTPS não depende desta imagem. Use Docker instalado e um perfil seccomp oficial do Playwright conforme a seção 0.10. Construa e faça o smoke test offline antes de habilitar:
+
+```bash
+docker build -t dqr-browser:0.13 browser_worker
+docker run --rm --init --network=none --ipc=private --cap-drop=ALL \
+  --security-opt=no-new-privileges --security-opt="seccomp=$HOME/dqr-seccomp.json" \
+  --read-only --user=pwuser --memory=768m --cpus=1 --pids-limit=128 --shm-size=128m \
+  --tmpfs=/tmp:rw,nosuid,nodev,size=256m,mode=1777 --env=HOME=/tmp \
+  --entrypoint python dqr-browser:0.13 -I /opt/dqr/selftest.py
+DQR_BROWSER_ENABLED=1 DQR_BROWSER_SECCOMP="$HOME/dqr-seccomp.json" python3 -B server.py
+```
+
+O smoke test precisa detectar `button-name` e `image-alt` em HTML sintético offline. Não use `--no-sandbox`, `--privileged` ou rede host para contornar falhas. Depois, abra Acessibilidade, selecione um monitor ativo e autorizado e confirme a execução. Navegadores permanecem opt-in; a análise não adiciona novas requisições externas deliberadas, mas o scanner pode provocar solicitações de recursos pelo broker já limitado.
+
+Limites: uma raiz HTTPS por teste, viewport desktop, renderização mediada sem recursos externos, sem login, sem navegação por teclado ou avaliação humana. Bloqueios, erros de renderização ou captura incompleta tornam o resultado parcial; falha de auditoria é inconclusiva, e ausência de dados nunca vira zero violações. Contagens são de regras (não de critérios distintos); até 30 regras de cada grupo, três seletores amostrais por regra. Não armazena HTML ou conteúdo textual dos elementos; seletores públicos podem conter identificadores, por isso são limitados e atributos são mascarados. O resultado não é prova contra manipulação deliberada pelo site nem certificação legal/WCAG. Para clientes reais, validar achados manualmente. O build e o smoke test Docker precisam ser executados em ambiente compatível; os testes locais de protocolo não os substituem.

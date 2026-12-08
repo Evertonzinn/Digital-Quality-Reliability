@@ -7,6 +7,7 @@ from availability import hostname
 from history import summarize, WINDOWS
 from performance import PHASES, timing_values, complete, stats, diagnosis
 from transport import expiry
+from accessibility import normalize_audit
 
 PHASE_LABELS = dict(zip(PHASES, ('DNS local', 'Conexão TCP', 'Negociação TLS', 'Cabeçalhos HTTP')))
 
@@ -30,6 +31,18 @@ def report_data(availability, host, hours, now=None):
             FROM https_incidents i JOIN availability_runs f ON f.id=i.first_run
             JOIN availability_runs a ON a.id=i.confirmed_run LEFT JOIN availability_runs z ON z.id=i.resolved_run
             WHERE i.host=? AND a.created_at<=? AND (z.created_at IS NULL OR z.created_at>=?) ORDER BY a.created_at DESC,i.id DESC''', (host,hi,lo))]
+        browser_row = c.execute('SELECT id,created_at,status,evidence FROM browser_runs WHERE host=? AND created_at>=? AND created_at<=? ORDER BY created_at DESC,id DESC LIMIT 1', (host,lo,hi)).fetchone()
+    audit = None
+    if browser_row:
+        try:
+            evidence=json.loads(browser_row['evidence'])
+            raw=evidence.get('accessibility')
+            # Persisted worker data already normalized; revalidate without upgrading partial results.
+            if isinstance(raw,dict) and raw.get('state') in ('SCANNED','PARTIAL'):
+                scan=normalize_audit({**raw,'state':'SCANNED'}, browser_row['status']=='RENDERED' and raw['state']=='SCANNED')
+            else: scan=normalize_audit(None if isinstance(raw,dict) and raw.get('state')=='NOT_RUN' else raw,False)
+        except (ValueError,TypeError,AttributeError): scan=normalize_audit({},False)
+        audit=dict(run_id=browser_row['id'],observed_at=browser_row['created_at'],**scan)
     tls = None
     latest_tls_attempt = None
     for r in rows:
@@ -59,7 +72,7 @@ def report_data(availability, host, hours, now=None):
         buckets=[summarize(b) for b in buckets], phases={k:stats([r['timings'][k] for r in valid]) for k in PHASES},
         complete_count=len(valid), diagnosis=diagnosis(rows), tls=tls,
         tls_failure_after=bool(tls and latest_tls_attempt!=tls['run_id']),
-        incident_count=len(incidents), incidents=incidents[:20], recent=list(reversed(rows[-15:])))
+        accessibility=audit, incident_count=len(incidents), incidents=incidents[:20], recent=list(reversed(rows[-15:])))
 
 
 def pdf_report(data):
@@ -139,11 +152,25 @@ def pdf_report(data):
     if data['recent']:
         tbl(['ID / origem','Data (UTC)','Resultado','HTTP','ms'],[(f"#{r['id']} / {r['source']}",stamp(r['created_at']),r['status'],r['http'] if r['http'] is not None else '-',r['duration_ms']) for r in data['recent']],[100,155,130,55,55])
     else: add('Nenhuma medição registrada no período.')
+    section('08  /  Acessibilidade digital')
+    audit=data.get('accessibility')
+    if audit and audit.get('totals'):
+        add('Última renderização no período: #'+str(audit['run_id'])+' · '+stamp(audit['observed_at'])+' · axe-core '+audit['version']+'.')
+        add('Auditoria parcial: a página mediada possui limitações de renderização.' if audit['state']=='PARTIAL' else 'Auditoria executada na página mediada; não comprova conformidade.')
+        counts=audit['totals']
+        tbl(['Indicador','Regras'], [('Com violações detectadas',counts['violations']),('Exigem revisão manual',counts['incomplete']),('Aprovadas automaticamente',counts['passes']),('Não aplicáveis',counts['inapplicable'])],[345,150])
+        impact={'critical':'Crítico','serious':'Alto','moderate':'Moderado','minor':'Baixo','unknown':'Indefinido'}
+        if audit['violations']:
+            add('Até 10 regras com violações, priorizadas por impacto. Consulte os detalhes no painel.','DQRSmall')
+            tbl(['Regra / recomendação (axe-core)','Impacto','Elementos'],[(r['id']+' — '+r['help'],impact[r['impact']],r['nodes']) for r in audit['violations'][:10]],[345,85,65])
+        add('Revisar manualmente os achados em navegador convencional, inclusive contraste, navegação por teclado e tecnologias assistivas. Zero violações detectadas não comprova conformidade WCAG.','DQRSmall')
+    else:
+        add('Sem auditoria de acessibilidade verificável na última renderização do período. Nenhuma conclusão de conformidade.')
     section('Metodologia e limites')
-    add('Requisições HEAD na raiz HTTPS de um domínio autorizado, a partir de um único ponto de observação. Não avalia renderização, conversão, acessibilidade, segurança ofensiva, TTFB exato ou Core Web Vitals. Os dados não constituem certificação, SLA ou laudo de causa raiz. Nenhum teste adicional foi disparado para gerar este relatório.','DQRSmall')
+    add('Requisições HEAD na raiz HTTPS de um domínio autorizado, a partir de um único ponto de observação. As medições HEAD não avaliam renderização, conversão, acessibilidade, segurança ofensiva, TTFB exato ou Core Web Vitals. A seção de acessibilidade, quando disponível, usa uma renderização separada e mediada, sem recursos de terceiros. Os dados não constituem certificação, SLA ou laudo de causa raiz. Nenhum teste adicional foi disparado para gerar este relatório.','DQRSmall')
     out=BytesIO()
     def footer(canvas,doc):
         canvas.saveState(); canvas.setStrokeColor(line); canvas.line(50,43,545,43)
-        canvas.setFont('Helvetica',8);canvas.setFillColor(muted); canvas.drawString(50,29,'DQR  |  Relatório de observações HTTPS  |  v0.12'); canvas.drawRightString(545,29,f'Página {doc.page}'); canvas.restoreState()
+        canvas.setFont('Helvetica',8);canvas.setFillColor(muted); canvas.drawString(50,29,'DQR  |  Relatório de observações HTTPS  |  v0.13'); canvas.drawRightString(545,29,f'Página {doc.page}'); canvas.restoreState()
     SimpleDocTemplate(out,pagesize=A4,leftMargin=50,rightMargin=50,topMargin=46,bottomMargin=55,title='DQR - Relatório de confiabilidade digital',author='Digital Quality & Reliability').build(story,onFirstPage=footer,onLaterPages=footer)
     return out.getvalue()
