@@ -16,6 +16,8 @@ from transport import transport_history
 from performance import performance_history
 from reports import report_data, pdf_report
 from browser_engine import BrowserEngine
+import conversion
+import portfolio
 
 ROOT = Path(__file__).resolve().parent
 LABELS = {'healthy':'Entrega correta','silent_drop':'Descarte silencioso','wrong_id':'Identificador divergente','form_rejected':'Formulário rejeitado','destination_unavailable':'Destino indisponível','duplicate':'Entrega duplicada'}
@@ -66,6 +68,7 @@ class Store:
     def __init__(self,path,base,hosts=()):
         self.availability=Availability(path,connect,hosts)
         self.browser=BrowserEngine(self.availability)
+        with connect(path) as c: portfolio.initialize(c)
         self.path=path; self.base=base; self.lock=threading.RLock()
         with connect(path) as c:
             c.executescript('''CREATE TABLE IF NOT EXISTS journeys(id INTEGER PRIMARY KEY, name TEXT NOT NULL, client TEXT NOT NULL, mode TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -126,6 +129,9 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/state': return self.reply(200,self.server.store.snapshot())
         if path=='/api/availability':
             data=self.server.store.availability.snapshot(); data['browser']=self.server.store.browser.snapshot()
+            with connect(self.server.store.path) as c:
+                c.execute('BEGIN')
+                data['conversion']=conversion.snapshot(c); data['portfolio']=portfolio.snapshot(c)
             return self.reply(200,data)
         if path=='/api/browser': return self.reply(200,self.server.store.browser.snapshot())
         m=re.fullmatch(r'/api/browser/(\d{1,9})/screenshot',path)
@@ -185,6 +191,16 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<=4096: raise ValueError('Corpo inválido')
             d=json.loads(self.rfile.read(n)); path=urlsplit(self.path).path; s=self.server.store
             if not isinstance(d,dict): raise ValueError('Objeto obrigatório')
+            if path=='/api/conversion/checks': return self.reply(201,{'id':conversion.add_check(s.availability,d.get('host'),d.get('name'),d.get('selector'),d.get('confirmed'))})
+            if path=='/api/conversion/checks/archive':
+                conversion.archive_check(s.availability,d.get('id')); return self.reply(200,{'ok':True})
+            if path=='/api/conversion/challenges': return self.reply(201,conversion.new_challenge(s.availability,d.get('host'),d.get('name'),d.get('confirmed')))
+            if path=='/api/conversion/receipt': return self.reply(200,conversion.receipt(s.availability,d.get('id'),d.get('token'),d.get('event_id')))
+            if path=='/api/portfolio/clients': return self.reply(201,{'id':portfolio.create(s.availability,d.get('name'))})
+            if path=='/api/portfolio/assign':
+                portfolio.assign(s.availability,d.get('host'),d.get('client_id')); return self.reply(200,{'ok':True})
+            if path=='/api/portfolio/archive':
+                portfolio.archive(s.availability,d.get('id')); return self.reply(200,{'ok':True})
             if path=='/api/browser/run': return self.reply(201,s.browser.run(d.get('host'),d.get('confirmed')))
             if path=='/api/availability/monitors': return self.reply(201,{'host':s.availability.create(d.get('name'),d.get('url'),d.get('authorized'))})
             if path=='/api/availability/monitors/rename':

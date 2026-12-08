@@ -1,6 +1,6 @@
-# DQR — Digital Quality & Reliability | Workspace 0.11
+# DQR — Digital Quality & Reliability | Workspace 0.15
 
-**Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4.1 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
+**Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.15 inclui monitores HTTPS, diagnóstico, alertas, relatórios, renderização experimental, verificações funcionais de leitura e carteira local de clientes. O laboratório sintético é separado das medições reais.
 
 ## Apresentação imediata
 
@@ -250,15 +250,27 @@ A mesma renderização manual autorizada executa axe-core 4.14.1 (asset local da
 **Atualize a imagem do navegador:** a versão anterior 0.10 não contém o scanner. O motor HTTPS não depende desta imagem. Use Docker instalado e um perfil seccomp oficial do Playwright conforme a seção 0.10. Construa e faça o smoke test offline antes de habilitar:
 
 ```bash
-docker build -t dqr-browser:0.13 browser_worker
+docker build -t dqr-browser:0.14 browser_worker
 docker run --rm --init --network=none --ipc=private --cap-drop=ALL \
   --security-opt=no-new-privileges --security-opt="seccomp=$HOME/dqr-seccomp.json" \
   --read-only --user=pwuser --memory=768m --cpus=1 --pids-limit=128 --shm-size=128m \
   --tmpfs=/tmp:rw,nosuid,nodev,size=256m,mode=1777 --env=HOME=/tmp \
-  --entrypoint python dqr-browser:0.13 -I /opt/dqr/selftest.py
+  --entrypoint python dqr-browser:0.14 -I /opt/dqr/selftest.py
 DQR_BROWSER_ENABLED=1 DQR_BROWSER_SECCOMP="$HOME/dqr-seccomp.json" python3 -B server.py
 ```
 
 O smoke test precisa detectar `button-name` e `image-alt` em HTML sintético offline. Não use `--no-sandbox`, `--privileged` ou rede host para contornar falhas. Depois, abra Acessibilidade, selecione um monitor ativo e autorizado e confirme a execução. Navegadores permanecem opt-in; a análise não adiciona novas requisições externas deliberadas, mas o scanner pode provocar solicitações de recursos pelo broker já limitado.
 
 Limites: uma raiz HTTPS por teste, viewport desktop, renderização mediada sem recursos externos, sem login, sem navegação por teclado ou avaliação humana. Bloqueios, erros de renderização ou captura incompleta tornam o resultado parcial; falha de auditoria é inconclusiva, e ausência de dados nunca vira zero violações. Contagens são de regras (não de critérios distintos); até 30 regras de cada grupo, três seletores amostrais por regra. Não armazena HTML ou conteúdo textual dos elementos; seletores públicos podem conter identificadores, por isso são limitados e atributos são mascarados. O resultado não é prova contra manipulação deliberada pelo site nem certificação legal/WCAG. Para clientes reais, validar achados manualmente. O build e o smoke test Docker precisam ser executados em ambiente compatível; os testes locais de protocolo não os substituem.
+
+## Incrementos 0.14 / 0.15 — Conversões e carteira local
+
+- Conversões: cadastrar até 10 seletores CSS simples por monitor. A renderização autorizada da raiz HTTPS avalia somente presença dos elementos, não visibilidade, cliques, preenchimento, login ou envio. Resultados de renderização parcial são inconclusivos. O histórico pertence à configuração existente no momento da execução. Arquivar um seletor não remove evidências antigas. O worker permanece desabilitado por padrão. Reconstruir a imagem como `dqr-browser:0.14` e repetir o smoke test offline com o perfil seccomp antes de habilitar.
+- Desafios de entrega: a DQR gera um identificador e token aleatório com validade de 15 minutos. Apenas o hash do token fica no banco. A interface exibe o token uma vez. Não é disparada nenhuma requisição de conversão, lead ou evento publicitário. O operador deve integrar um adaptador **local, autorizado e instrumentado para testes**, que registre o recibo somente depois de observar o evento no destino. Repetição do mesmo `event_id` é idempotente; IDs distintos para o mesmo desafio indicam mais de um recibo. Ausência de recibo não comprova perda de lead. O recibo comprova a declaração de quem detém o token, não a origem independente do CRM. Pausar/arquivar o monitor cancela desafios ainda vigentes. O endpoint não é público; não abrir túnel ou proxy para ele.
+- Contrato local: `POST http://127.0.0.1:8095/api/conversion/receipt`, `Content-Type: application/json`, corpo `{"id":"<id do desafio>","token":"<token temporário>","event_id":"<id estável do evento de teste>"}`. Enviar pelo adaptador local somente após observar entrega. Não colocar o token em logs, argumentos de shell, código, URLs, analytics ou histórico Git. O limite é 20 eventos por desafio e 1.000 desafios no workspace. O token não aparece no snapshot ou relatório.
+- Clientes: cadastro, vínculo/reatribuição de monitores, desvinculação e arquivamento. A atribuição é administrativa e não altera a identidade do histórico do domínio. Clientes não têm contas próprias, permissões ou isolamento. Um relatório por domínio continua disponível; white-label e portal ficam para a arquitetura multi-tenant.
+- Próximos bloqueadores: homologar Chromium/axe e adaptador real em ambiente separado, autenticação/RBAC/isolamento em todas as consultas e workers, retenção de dados, quota/billing e controles de produção. Não publicar este servidor local na internet.
+
+### Preparação para retenção (0.17, manutenção offline)
+
+O limite global de 10.000 verificações permanece. `python3 -B retention.py --days 90` é somente diagnóstico. Para liberar registros antigos, **somente após encerrar o servidor**, revisar a contagem e guardar a chave `data/dqr.sqlite3.key` separadamente, use `python3 -B retention.py --days 90 --apply --backup /caminho/protegido/dqr-antes.sqlite3` com um caminho inexistente. O script faz backup consistente do SQLite, verifica integridade, mantém as últimas medições e as referências dos incidentes, streaks e notificações, e remove apenas medições HTTPS elegíveis e seus metadados de transporte. A operação é transacional; não executa VACUUM nem apaga outros históricos. Uma retenção executada reduz o histórico disponível para relatórios; o backup permanece para recuperação. Não há exclusão automática. Para restaurar, pare o servidor, preserve o banco corrente, restaure o backup e utilize a mesma chave de criptografia. Não publique o arquivo de backup ou a chave.

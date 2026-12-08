@@ -16,9 +16,10 @@ from pathlib import Path
 from availability import hostname
 from browser_fetch import request_target
 from accessibility import normalize_audit
+from conversion import checks_for, normalize_checks
 
 ROOT = Path(__file__).resolve().parent
-IMAGE = 'dqr-browser:0.13'
+IMAGE = 'dqr-browser:0.14'
 MAX_RUNS = 100
 MAX_WIRE = 3_000_000
 COUNTERS = ('requests','blocked','failed','http_errors','js_errors')
@@ -37,7 +38,7 @@ def available():
     return os.environ.get('DQR_BROWSER_ENABLED') == '1' and shutil.which('docker') is not None and bool(profile and Path(profile).is_file())
 
 
-def docker_command(name, host):
+def docker_command(name, host, checks=()):
     cmd = ['docker','run','--rm','--init','-i','--name',name,'--pull=never','--network=none','--ipc=private',
            '--cap-drop=ALL','--security-opt=no-new-privileges','--read-only','--user=pwuser',
            '--memory=768m','--cpus=1','--pids-limit=128','--shm-size=128m',
@@ -45,7 +46,7 @@ def docker_command(name, host):
     profile = os.environ.get('DQR_BROWSER_SECCOMP')
     if profile:
         cmd += ['--security-opt=seccomp='+str(Path(profile).resolve())]
-    return cmd + [IMAGE, host]
+    return cmd + [IMAGE, host] + ([json.dumps(list(checks),ensure_ascii=True)] if checks else [])
 
 
 def write_line(fd, obj, deadline):
@@ -86,7 +87,7 @@ def broker_fetch(host, url, deadline):
     except (OSError, subprocess.SubprocessError, ValueError): return {'error':'FETCH_FAILED'}
 
 
-def normalize_result(value):
+def normalize_result(value, checks=()):
     if not isinstance(value,dict): raise ValueError('Invalid result')
     out={k:value.get(k) for k in COUNTERS}
     if any(type(v) is not int or not 0<=v<=100000 for v in out.values()): raise ValueError('Invalid counters')
@@ -105,15 +106,17 @@ def normalize_result(value):
     elif not body or not png or any(out[k] for k in ('blocked','failed','http_errors','js_errors')): state='PARTIAL'
     else: state='RENDERED'
     out['accessibility'] = normalize_audit(value.get('accessibility'), state == 'RENDERED') if nav and body else normalize_audit(None,False)
+    if checks:
+        out['functional_checks']=normalize_checks(value.get('functional_checks'),checks,state=='RENDERED')
     return state,out,png
 
 
-def execute(host, authorized):
+def execute(host, authorized, checks=()):
     name='dqr-browser-'+uuid.uuid4().hex
     deadline=time.monotonic()+60
     proc=None; count=0; wire_bytes=0
     try:
-        proc=subprocess.Popen(docker_command(name,host),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
+        proc=subprocess.Popen(docker_command(name,host,checks) if checks else docker_command(name,host),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
         os.set_blocking(proc.stdin.fileno(),False)
         buf=bytearray()
         while True:
@@ -127,7 +130,7 @@ def execute(host, authorized):
                 if wire_bytes>16_000_000: response={'error':'BUDGET'}
                 write_line(proc.stdin.fileno(),response,deadline)
             elif msg.get('type')=='result':
-                result=normalize_result(msg)
+                result=normalize_result(msg,checks)
                 return result
             else: break
     except (OSError,ValueError,EOFError,TimeoutError,subprocess.SubprocessError): pass
@@ -170,7 +173,9 @@ class BrowserEngine:
                 if c.execute('SELECT count(*) FROM browser_runs').fetchone()[0]>=MAX_RUNS: raise ValueError('Limite de 100 renderizações atingido.')
                 prior=c.execute('SELECT created_at FROM browser_runs WHERE host=? ORDER BY id DESC LIMIT 1',(host,)).fetchone()
                 if prior and (datetime.now(timezone.utc)-datetime.fromisoformat(prior[0])).total_seconds()<60: raise ValueError('Aguarde 60 segundos entre renderizações do mesmo domínio.')
-            status,evidence,png=execute(host,lambda:self.authorized(host))
+                checks=checks_for(c,host)
+            status,evidence,png=execute(host,lambda:self.authorized(host),checks) if checks else execute(host,lambda:self.authorized(host))
+            if checks and 'functional_checks' not in evidence: evidence['functional_checks']=normalize_checks(None,checks,False)
             with self.av.connect(self.av.db) as c:
                 c.execute('BEGIN IMMEDIATE')
                 # A pause during execution prevents new broker requests and evidence is not treated as healthy.

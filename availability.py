@@ -219,6 +219,8 @@ class Availability:
                 evidence TEXT NOT NULL)''')
             incident_engine.initialize(c)
             notifications.initialize(c)
+            from conversion import initialize as initialize_conversion
+            initialize_conversion(c)
             for host in hosts:
                 # CLI is a compatibility import, not an override of an existing pause/archive.
                 if not c.execute('SELECT 1 FROM availability_monitors WHERE host=?', (host,)).fetchone():
@@ -294,6 +296,8 @@ class Availability:
                       (state, stamp if state=='ACTIVE' else row['authorized_at'], stamp, host))
             incident_engine.reset(c, host)
             if state != 'ACTIVE':
+                from conversion import cancel_host
+                cancel_host(c,host)
                 c.execute("UPDATE notification_outbox SET state='CANCELLED',reason='MONITOR_INACTIVE',finished=? WHERE host=? AND state='QUEUED'",(int(time.time()),host))
             c.execute("UPDATE availability_schedules SET next_due=CASE WHEN ?='ACTIVE' THEN ?+interval_minutes*60 ELSE NULL END WHERE host=?",
                       (state, int(time.time()), host))

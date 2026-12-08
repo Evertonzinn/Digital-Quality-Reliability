@@ -54,7 +54,7 @@ class BrowserTests(unittest.TestCase):
         for token in ['--network=none','--read-only','--cap-drop=ALL','--user=pwuser','--security-opt=no-new-privileges','--pull=never','--init','--memory=768m','--pids-limit=128']:
             self.assertIn(token,cmd)
         self.assertFalse(any(x.startswith(('--privileged','--volume','--mount','--network=host','--ipc=host')) for x in cmd))
-        self.assertEqual(cmd[-2:],['dqr-browser:0.13','example.com'])
+        self.assertEqual(cmd[-2:],['dqr-browser:0.14','example.com'])
 
     def test_classification_and_screenshot(self):
         good={**SAMPLE,'screenshot':base64.b64encode(PNG).decode()}
