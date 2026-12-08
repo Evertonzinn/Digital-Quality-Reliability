@@ -343,3 +343,27 @@ python3 -B tenant_server.py
 ```
 
 Use `--mfa` se tiver um autenticador disponível; sem a opção, a conta será criada sem TOTP. Não há cadastro público. O catálogo e as operações de provisionamento são do operador local; não há papel de superadmin na API. Bancos/links preexistentes não são adotados automaticamente, e a inicialização falha se um banco registrado estiver ausente. Se o provisionamento falhar depois de criar arquivos, eles permanecem para revisão local; não apague arquivos desconhecidos. Não executar o modo central e o modo standalone no mesmo banco simultaneamente (lock exclusivo). Credenciais globais `DQR_SMTP_*`, `DQR_TELEGRAM_*` e `DQR_WEBHOOK_*` devem ser removidas do ambiente antes de iniciar o modo central; configure integrações por monitor. As integrações criptografadas existentes permanecem válidas. Backups devem incluir o catálogo, cada banco e sua chave correspondente, armazenados com segurança; não copiar uma chave entre organizações. A restauração deve ser feita com o servidor parado. Rollback local: pare o modo central e execute `python3 -B server.py` para acessar somente a organização `local` original. Não remova o catálogo ou bancos dos demais tenants.
+
+## v0.17 — Retenção e armazenamento por organização
+
+O menu **Armazenamento** (ADMIN) mostra o consumo de quotas existentes, páginas SQLite alocadas/reutilizáveis, política local, medições elegíveis/protegidas e até 100 grupos de agregados diários UTC. O limiar de diagnóstico de 128 MiB não é quota de disco; não inclui WAL, backups ou chaves. O limite de 10.000 medições HTTPS brutas, 100 renderizações e 20 monitores ativos por banco permanece. Nenhum dado é removido automaticamente e nenhum novo processo é criado.
+
+Com **todos os servidores DQR encerrados**, utilize o catálogo existente. O comando exige locks exclusivos do catálogo e do banco escolhido:
+
+```bash
+python3 -B maintenance.py --org local --inspect
+python3 -B maintenance.py --org local --set-days 90
+# Após revisar a contagem e preservar a chave separadamente:
+mkdir -p -m 700 ~/backups/dqr
+python3 -B maintenance.py --org local --apply --backup ~/backups/dqr/local-antes-$(date +%Y%m%d-%H%M%S).sqlite3
+# Substitua pelo caminho efetivo criado; verifica cópia temporária e chave original:
+python3 -B maintenance.py --org local --verify-backup ~/backups/dqr/local-antes-AAAAMMDD-HHMMSS.sqlite3
+```
+
+Política de 30 a 3650 dias, padrão 90; a alteração não executa exclusão. O script anterior `retention.py` também exige lock exclusivo pela CLI e agrega as amostras removidas. Não use funções Python internas de manutenção em paralelo com o servidor. A aplicação preserva última medição de cada host, incidentes, streaks e outbox. Backup SQLite consistente, sem sobrescrever, antes de apagar. Agregação e exclusão ocorrem na mesma transação; agregados incluem exclusivamente registros removidos (contagem, soma, mínimo e máximo da duração por host/dia/status). Não são combinados automaticamente com os gráficos/relatórios brutos, não preservam P95, timestamps individuais nem evidências de transporte removidas. Retenções anteriores à v0.17 não podem ser reconstruídas sem backup. Não há VACUUM automático; espaço livre interno pode ser reutilizado, mas não necessariamente devolvido ao SO.
+
+O ensaio de recuperação cria uma cópia temporária isolada, verifica esquema, integridade e referências e tenta decifrar todos os segredos armazenados (integrações e MFA) usando a chave do banco da organização selecionada. Não promove o backup, não inicia workers, não altera o banco ativo, não prova identidade da organização se não houver registros criptografados e não substitui backup da chave/catálogo nem um teste completo de recuperação operacional. Para restauração efetiva, com servidores parados, preservar banco e chave atuais, conferir a proveniência do backup, revogar sessões e revisar/cancelar notificações pendentes antes de reiniciar. Não misturar bancos ou chaves de organizações. Backups contêm dados privados e devem ficar em armazenamento protegido.
+
+PostgreSQL continua pendente: a próxima arquitetura deve preservar chaves lógicas de tenant, relações de evidência, idempotência, isolamento de workers e agregados. Não há migração PostgreSQL, compactação automática, retenção de outros tipos de evidência, quota de disco obrigatória, ou homologação de escala nesta versão. O serviço permanece loopback.
+
+O painel estima carga nominal de verificações agendadas e dias restantes até o limite bruto. Não é previsão de capacidade: desconsidera desligamentos, atrasos, verificações manuais e retenção futura. Com vários monitores, o limite pode ser atingido antes de existirem amostras elegíveis pela política mínima de 30 dias. Consulte [gate de transição PostgreSQL](docs/POSTGRESQL_TRANSITION.md); não aumente o limite indiscriminadamente.

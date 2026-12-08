@@ -5,14 +5,22 @@ import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from tenancy import exclusive, checked
 
 # Keep latest measurement for each host, plus all rows referenced by incidents,
 # streaks, and notifications. Only the transport evidence of pruned rows is removed.
-CANDIDATES='''SELECT r.id FROM availability_runs r WHERE r.created_at < ?
- AND r.id != (SELECT max(x.id) FROM availability_runs x WHERE x.host=r.host)
- AND NOT EXISTS (SELECT 1 FROM https_incidents i WHERE r.id IN (i.first_run,i.confirmed_run,i.last_run,i.recovery_run,i.resolved_run))
- AND NOT EXISTS (SELECT 1 FROM https_streaks s WHERE r.id IN (s.first_run,s.last_run))
- AND NOT EXISTS (SELECT 1 FROM notification_outbox n WHERE n.run_id=r.id)'''
+CANDIDATES="""WITH protected(id) AS (
+ SELECT max(id) FROM availability_runs GROUP BY host
+ UNION SELECT first_run FROM https_incidents
+ UNION SELECT confirmed_run FROM https_incidents
+ UNION SELECT last_run FROM https_incidents
+ UNION SELECT recovery_run FROM https_incidents
+ UNION SELECT resolved_run FROM https_incidents
+ UNION SELECT first_run FROM https_streaks
+ UNION SELECT last_run FROM https_streaks
+ UNION SELECT run_id FROM notification_outbox
+ ) SELECT r.id FROM availability_runs r WHERE r.created_at < ?
+ AND r.id NOT IN (SELECT id FROM protected WHERE id IS NOT NULL)"""
 
 
 def connection(path):
@@ -42,10 +50,10 @@ def inspect(db,days=90,now=None):
 
 
 def backup_db(db,destination):
-    dest=Path(destination).resolve()
+    dest=Path(destination).absolute()
     if dest==Path(db).resolve(): raise ValueError('Backup deve ser diferente do banco.')
     # O_EXCL avoids overwrite, symlink races and accidentally replacing an existing backup.
-    fd=os.open(dest,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
+    fd=os.open(dest,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW,0o600);os.close(fd)
     src=out=None
     try:
         src=connection(db);out=connection(dest);src.backup(out)
@@ -55,6 +63,26 @@ def backup_db(db,destination):
         if out:out.close()
         if src:src.close()
     return str(dest)
+
+
+def initialize(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS retention_daily (
+        host TEXT NOT NULL REFERENCES availability_monitors(host), day TEXT NOT NULL,
+        status TEXT NOT NULL, samples INTEGER NOT NULL CHECK(samples>0),
+        duration_sum INTEGER NOT NULL, min_ms INTEGER NOT NULL, max_ms INTEGER NOT NULL,
+        PRIMARY KEY(host,day,status))""")
+
+
+def archive_candidates(c):
+    # Rollups contain only deleted samples, never overlap retained raw rows.
+    initialize(c)
+    c.execute("""INSERT INTO retention_daily(host,day,status,samples,duration_sum,min_ms,max_ms)
+        SELECT host,substr(created_at,1,10),status,count(*),sum(duration_ms),min(duration_ms),max(duration_ms)
+        FROM availability_runs WHERE id IN (SELECT id FROM prune_ids)
+        GROUP BY host,substr(created_at,1,10),status
+        ON CONFLICT(host,day,status) DO UPDATE SET
+        samples=samples+excluded.samples,duration_sum=duration_sum+excluded.duration_sum,
+        min_ms=min(min_ms,excluded.min_ms),max_ms=max(max_ms,excluded.max_ms)""")
 
 
 def apply(db,backup,days=90,now=None):
@@ -67,6 +95,7 @@ def apply(db,backup,days=90,now=None):
         path=backup_db(db,backup)
         c.execute('CREATE TEMP TABLE prune_ids(id INTEGER PRIMARY KEY)')
         c.execute('INSERT INTO prune_ids '+CANDIDATES,(result['cutoff'],))
+        archive_candidates(c)
         c.execute('DELETE FROM availability_transport WHERE run_id IN (SELECT id FROM prune_ids)')
         count=c.execute('DELETE FROM availability_runs WHERE id IN (SELECT id FROM prune_ids)').rowcount
         if count!=result['eligible'] or c.execute('PRAGMA foreign_key_check').fetchone(): raise ValueError('Inconsistência de retenção; alterações revertidas.')
@@ -82,7 +111,10 @@ def main():
     a=p.parse_args()
     if a.apply and not a.backup:p.error('--apply exige --backup com novo caminho; preserve a chave .key separadamente.')
     if not a.apply and a.backup:p.error('--backup somente com --apply')
-    try:print(json.dumps(apply(a.db,a.backup,a.days) if a.apply else inspect(a.db,a.days),ensure_ascii=False,indent=2))
+    try:
+        db=checked(a.db.absolute())
+        with exclusive(db):
+            print(json.dumps(apply(db,a.backup,a.days) if a.apply else inspect(db,a.days),ensure_ascii=False,indent=2))
     except (ValueError,OSError,sqlite3.Error) as e:p.exit(1,'Manutenção não concluída: '+str(e)+'\n')
 
 

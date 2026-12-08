@@ -1,0 +1,7 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const elements=new Map(),element=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',style:{},addEventListener(){},showModal(){},close(){}});return elements.get(id)};
+const snap={monitors:[],hosts:[],runs:[],latest:{}};
+const data={days:90,plan:{eligible:2,protected_old:1},allocated_bytes:1048576,reusable_bytes:0,archived_samples:2,storage_warning:false,quotas:[{resource:'HTTPS',used:2,limit:10000}],daily:[{host:'<script>',day:'2026-01-01',status:'OK',samples:2,duration_sum:400}]};
+const ctx=vm.createContext({console,document:{querySelector:element,querySelectorAll:()=>[],addEventListener(){}},fetch:async url=>({ok:true,json:async()=>url==='/api/state'?{journeys:[],runs:[],incidents:[],modes:{}}:url==='/api/maintenance'?data:snap}),setTimeout:()=>0,clearTimeout(){}});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../frontend/app.js'),'utf8'),ctx);const ev=s=>vm.runInContext(s,ctx);
+(async()=>{await new Promise(r=>setImmediate(r));assert.doesNotMatch(element('#nav').innerHTML,/Armazenamento/);ev("sessionInfo={role:'ADMIN'};render()");assert.match(element('#nav').innerHTML,/Armazenamento/);await ev("(page='maintenance',loadMaintenance())");let html=element('#app').innerHTML;assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>/);assert.match(html,/200\.0/);assert.match(html,/não incluem P95/);console.log('Maintenance UI contract OK')})().catch(e=>{console.error(e);process.exitCode=1});
