@@ -66,7 +66,7 @@ def probe(host):
         host = hostname(host)
         address = public_ipv4(host)
         conn = PinnedHTTPS(host, address)
-        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.4', 'Connection': 'close', 'Accept': '*/*'})
+        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.5', 'Connection': 'close', 'Accept': '*/*'})
         with conn.getresponse() as response:
             code = response.status
         if 200 <= code < 300:
@@ -131,6 +131,8 @@ def timestamp():
 class Availability:
     MAX_ACTIVE = 20
     MAX_MONITORS = 100
+    INTERVALS = (0, 1, 5, 15, 30, 60)
+    MAX_RUNS = 10000
 
     def __init__(self, db, connect, hosts=()):
         self.db, self.connect = db, connect
@@ -150,6 +152,12 @@ class Availability:
                 authorized_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
                 CHECK(state != 'ACTIVE' OR authorized_at IS NOT NULL))''')
             c.execute('BEGIN IMMEDIATE')
+            if 'source' not in {r['name'] for r in c.execute('PRAGMA table_info(availability_runs)')}:
+                c.execute("ALTER TABLE availability_runs ADD COLUMN source TEXT NOT NULL DEFAULT 'MANUAL' CHECK(source IN ('MANUAL','SCHEDULED'))")
+            c.execute('''CREATE TABLE IF NOT EXISTS availability_schedules (
+                host TEXT PRIMARY KEY REFERENCES availability_monitors(host),
+                interval_minutes INTEGER NOT NULL CHECK(interval_minutes IN (1,5,15,30,60)),
+                next_due INTEGER)''')
             for host in hosts:
                 # CLI is a compatibility import, not an override of an existing pause/archive.
                 if not c.execute('SELECT 1 FROM availability_monitors WHERE host=?', (host,)).fetchone():
@@ -175,7 +183,14 @@ class Availability:
             rows = [dict(r) for r in c.execute('SELECT * FROM availability_runs ORDER BY id DESC LIMIT 100')]
             latest = {r['host']: dict(r) for r in c.execute(
                 'SELECT r.* FROM availability_runs r JOIN (SELECT host,max(id) AS last_id FROM availability_runs GROUP BY host) latest ON r.id=latest.last_id')}
-            return {'monitors': monitors, 'hosts': [m['host'] for m in monitors if m['state']=='ACTIVE'], 'runs': rows, 'latest': latest}
+            schedules = {r['host']: r for r in c.execute('SELECT * FROM availability_schedules')}
+            for m in monitors:
+                schedule = schedules.get(m['host'])
+                m['interval_minutes'] = schedule['interval_minutes'] if schedule else 0
+                due = schedule['next_due'] if schedule and m['state']=='ACTIVE' else None
+                m['next_run_at'] = datetime.fromtimestamp(due, timezone.utc).isoformat(timespec='seconds') if due is not None else None
+            return {'monitors': monitors, 'hosts': [m['host'] for m in monitors if m['state']=='ACTIVE'], 'runs': rows, 'latest': latest,
+                    'run_count': c.execute('SELECT count(*) FROM availability_runs').fetchone()[0], 'run_limit': self.MAX_RUNS}
 
     def create(self, name, url, authorized):
         host, name = monitor_host(url), monitor_name(name)
@@ -216,8 +231,34 @@ class Availability:
             stamp = timestamp()
             c.execute('UPDATE availability_monitors SET state=?,authorized_at=?,updated_at=? WHERE host=?',
                       (state, stamp if state=='ACTIVE' else row['authorized_at'], stamp, host))
+            c.execute("UPDATE availability_schedules SET next_due=CASE WHEN ?='ACTIVE' THEN ?+interval_minutes*60 ELSE NULL END WHERE host=?",
+                      (state, int(time.time()), host))
 
-    def run(self, host):
+    def configure_schedule(self, host, interval_minutes):
+        host = hostname(host)
+        if type(interval_minutes) is not int or interval_minutes not in self.INTERVALS:
+            raise ValueError('Intervalo inválido. Use manual, 1, 5, 15, 30 ou 60 minutos.')
+        with self.lock, self.connect(self.db) as c:
+            c.execute('BEGIN IMMEDIATE')
+            row = c.execute('SELECT state FROM availability_monitors WHERE host=?', (host,)).fetchone()
+            if not row:
+                raise KeyError('Monitor não encontrado')
+            if row['state'] == 'ARCHIVED':
+                raise ValueError('Reative o monitor arquivado antes de configurar o agendamento.')
+            if interval_minutes == 0:
+                c.execute('DELETE FROM availability_schedules WHERE host=?', (host,))
+            else:
+                due = int(time.time())+interval_minutes*60 if row['state']=='ACTIVE' else None
+                c.execute('INSERT INTO availability_schedules(host,interval_minutes,next_due) VALUES (?,?,?) ON CONFLICT(host) DO UPDATE SET interval_minutes=excluded.interval_minutes,next_due=excluded.next_due', (host,interval_minutes,due))
+
+    def next_due_host(self):
+        with self.connect(self.db) as c:
+            if c.execute('SELECT count(*) FROM availability_runs').fetchone()[0] >= self.MAX_RUNS:
+                return None
+            row = c.execute("SELECT s.host FROM availability_schedules s JOIN availability_monitors m ON m.host=s.host WHERE m.state='ACTIVE' AND s.next_due<=? ORDER BY s.next_due,s.host LIMIT 1", (int(time.time()),)).fetchone()
+            return row['host'] if row else None
+
+    def run(self, host, *, scheduled=False):
         host = hostname(host)
         if not self.lock.acquire(blocking=False):
             raise ValueError('Outra operação de monitoramento está em execução.')
@@ -226,7 +267,9 @@ class Availability:
                 row = c.execute('SELECT state FROM availability_monitors WHERE host=?', (host,)).fetchone()
                 if not row or row['state'] != 'ACTIVE':
                     raise ValueError('Monitor não autorizado ou inativo.')
-                if c.execute('SELECT COUNT(*) FROM availability_runs').fetchone()[0] >= 10000:
+                if scheduled and not c.execute('SELECT 1 FROM availability_schedules WHERE host=? AND next_due<=?', (host,int(time.time()))).fetchone():
+                    raise ValueError('Monitor sem execução agendada vencida.')
+                if c.execute('SELECT COUNT(*) FROM availability_runs').fetchone()[0] >= self.MAX_RUNS:
                     raise ValueError('Limite de 10.000 verificações atingido.')
                 prior = c.execute('SELECT created_at FROM availability_runs WHERE host=? ORDER BY id DESC LIMIT 1', (host,)).fetchone()
             # Persist the interval across restarts, in addition to the monotonic process guard.
@@ -234,9 +277,10 @@ class Availability:
                 raise ValueError('Aguarde 15 segundos entre verificações do mesmo domínio.')
             self.last[host] = time.monotonic()
             result = bounded_probe(host)
-            result.update(host=host, created_at=timestamp())
+            result.update(host=host, created_at=timestamp(), source='SCHEDULED' if scheduled else 'MANUAL')
             with self.connect(self.db) as c:
-                result['id'] = c.execute('INSERT INTO availability_runs(host,created_at,status,http,ip,duration_ms) VALUES (?,?,?,?,?,?)', tuple(result[k] for k in ('host','created_at','status','http','ip','duration_ms'))).lastrowid
+                result['id'] = c.execute('INSERT INTO availability_runs(host,created_at,status,http,ip,duration_ms,source) VALUES (?,?,?,?,?,?,?)', tuple(result[k] for k in ('host','created_at','status','http','ip','duration_ms','source'))).lastrowid
+                c.execute('UPDATE availability_schedules SET next_due=?+interval_minutes*60 WHERE host=?', (int(time.time()),host))
             return result
         finally:
             self.lock.release()

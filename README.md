@@ -1,4 +1,4 @@
-# DQR — Digital Quality & Reliability | Workspace 0.4.1
+# DQR — Digital Quality & Reliability | Workspace 0.5
 
 **Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4.1 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
 
@@ -69,7 +69,7 @@ Os monitores são armazenados em SQLite. Não é necessário usar `--allow-host`
 - HEAD na raiz, sem redirecionamento, proxy, corpo de resposta ou submissões externas. Limite de 10 segundos por probe; uma verificação por vez; intervalo mínimo de 15 segundos por domínio, inclusive após reinício com histórico persistido.
 - Limite de 20 monitores ativos, 100 cadastrados (inclusive arquivados) para novos cadastros e 10.000 medições. Histórico legado é preservado mesmo se exceder o limite de cadastro. A interface exibe as últimas 100 medições e a última de cada monitor.
 - Uma única instância local por banco. Sem autenticação, isolamento de tenants, comprovação de propriedade ou isolamento de egress próprio de produção. Não exponha o servidor à rede, proxy reverso ou túnel.
-- Um HTTP 2xx não comprova disponibilidade contínua, funcionamento da aplicação, CRM ou banco do destino. O monitoramento é manual; scheduler, alertas, gráficos históricos, expiração TLS, IPv6 e Playwright ficam para incrementos posteriores.
+- Um HTTP 2xx não comprova disponibilidade contínua, funcionamento da aplicação, CRM ou banco do destino. O monitoramento pode ser manual ou recorrente; alertas, gráficos históricos, expiração TLS, IPv6 e Playwright ficam para incrementos posteriores.
 
 ## Backup e rollback
 
@@ -84,4 +84,14 @@ Se a versão anterior for necessária, interrompa o servidor e faça checkout do
 
 ## Próximo incremento
 
-Agendamento automático, após homologação do gerenciamento de monitores. A arquitetura atual Python/SQLite é experimental; a stack de produção continua planejada como Java 21 / Spring Boot / PostgreSQL / React / workers isolados. Sem deploy nesta etapa.
+Histórico gráfico e disponibilidade medida, após homologação do agendamento. A arquitetura atual Python/SQLite é experimental; a stack de produção continua planejada como Java 21 / Spring Boot / PostgreSQL / React / workers isolados. Sem deploy nesta etapa.
+
+## Incremento 0.5 — agendamento automático
+
+Em Disponibilidade, use **Agendar** em um monitor ativo ou pausado. Selecione manual, 1, 5, 15, 30 ou 60 minutos. A primeira execução ocorre após o intervalo. Monitores anteriores e novos iniciam em modo manual: não há autorização implícita de recorrência. O scheduler roda no processo Python, sem depender do navegador. Fechar o navegador não o interrompe; desligar o computador, suspender ou parar o processo interrompe as verificações. Após reinício, uma execução vencida por monitor é elegível, sem reproduzir as demais execuções perdidas.
+
+Cada monitor tem intervalo e próxima execução persistidos. Uma verificação manual também reinicia a contagem do intervalo. Pausar ou arquivar suspende a agenda; reativar com autorização restaura o intervalo, com nova contagem. A origem manual/automática consta no histórico. A página Disponibilidade consulta o estado a cada 10 segundos quando não há formulário aberto ou ação em andamento. A execução segue o motor HTTPS existente e seu limite de 10 segundos por probe. Há uma execução concorrente por instância; o scheduler revalida estado e vencimento dentro do mesmo lock. Intervalos são a partir da conclusão da última execução, não SLA. O teto existente de 10.000 verificações continua vigente e suspende o agendamento quando alcançado; nenhum histórico é excluído.
+
+Migração SQLite aditiva: tabela `availability_schedules` e coluna `source` em `availability_runs`, com registros anteriores classificados como manuais. Faça backup com o servidor parado antes de atualizar. Para rollback use uma cópia do backup pré-0.5 com o commit `ee6a024a626b7e3ea4681c4e7ba67d8037a895c1`; não use a v0.4.1 para executar o mesmo banco se houver agendamento ativo. Uma única instância por banco; não execute processos concorrentes. Não há garantia exactly-once após falha abrupta entre a requisição e a persistência.
+
+Os 29 testes Python incluem oito testes do scheduler (rede externa simulada). Teste de contrato Node verifica o formulário de agendamento. Homologação externa e visual deve ser realizada no notebook. Jornadas de conversão continuam sintéticas.

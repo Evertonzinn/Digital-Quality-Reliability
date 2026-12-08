@@ -9,6 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from lab.lab import LabServer, MODES
 from availability import Availability
+from scheduler import Scheduler
 
 ROOT = Path(__file__).resolve().parent
 LABELS = {'healthy':'Entrega correta','silent_drop':'Descarte silencioso','wrong_id':'Identificador divergente','form_rejected':'Formulário rejeitado','destination_unavailable':'Destino indisponível','duplicate':'Entrega duplicada'}
@@ -135,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
                 s.availability.rename(d.get('host'),d.get('name')); return self.reply(200,{'ok':True})
             if path=='/api/availability/monitors/state':
                 s.availability.set_state(d.get('host'),d.get('state'),d.get('authorized')); return self.reply(200,{'ok':True})
+            if path=='/api/availability/monitors/schedule':
+                s.availability.configure_schedule(d.get('host'),d.get('interval_minutes')); return self.reply(200,{'ok':True})
             if path=='/api/availability/run': return self.reply(200,{'result':s.availability.run(d.get('host'))})
             if path=='/api/journeys': return self.reply(201,{'id':s.create(d.get('name'),d.get('client'),d.get('mode'))})
             m=re.fullmatch(r'/api/journeys/(\d+)/(run|mode)',path)
@@ -149,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8095); p.add_argument('--db',type=Path,default=ROOT/'data'/'dqr.sqlite3'); p.add_argument('--allow-host',action='append',default=[],help='Importa novo monitor HTTPS autorizado; repetível, não reativa existentes'); a=p.parse_args(); a.db.parent.mkdir(parents=True,exist_ok=True)
-    lab=None; thread=None
+    lab=None; thread=None; scheduler=None
     def interrupt(signum, frame):
         # Ignore subsequent Ctrl+C while the first interruption unwinds/cleans up.
         signal.signal(signal.SIGINT, signal.SIG_IGN)
@@ -159,13 +162,15 @@ def main():
         lab=LabServer(); thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
         store=Store(a.db,f'http://127.0.0.1:{lab.server_port}',a.allow_host)
         with ThreadingHTTPServer(('127.0.0.1',a.port),Handler) as server:
-            server.store=store; print(f'DQR laboratório: http://127.0.0.1:{server.server_port}',flush=True)
+            server.store=store; scheduler=Scheduler(store.availability); scheduler.start(); print(f'DQR laboratório: http://127.0.0.1:{server.server_port}',flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         signal.signal(signal.SIGINT,signal.SIG_IGN)
         try:
+            if scheduler is not None:
+                scheduler.stop()
             if lab is not None:
                 if thread is not None and thread.is_alive():
                     lab.shutdown(); thread.join()
