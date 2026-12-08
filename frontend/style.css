@@ -11,3 +11,5 @@
 .transport-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:16px}.transport-field{min-width:0;padding:8px 0;border-bottom:1px solid #dce3eb}.transport-field small{display:block;color:var(--muted);margin-bottom:5px}.transport-field b,.transport-value{overflow-wrap:anywhere;white-space:normal}.transport-value{max-width:320px;font-family:ui-monospace,monospace;font-size:12px}
 
 .browser-screenshot{display:block;width:100%;height:auto;border:1px solid #d7dfe9;border-radius:6px;margin:12px 0}
+
+.perf-bar{height:5px;background:#e5eaf1;border-radius:2px;width:100%;min-width:65px;margin-top:5px}.perf-bar span{display:block;height:100%;background:#234b99;border-radius:2px}

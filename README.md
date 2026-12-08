@@ -1,4 +1,4 @@
-# DQR — Digital Quality & Reliability | Workspace 0.10
+# DQR — Digital Quality & Reliability | Workspace 0.11
 
 **Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4.1 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
 
@@ -227,3 +227,11 @@ DQR_BROWSER_ENABLED=1 DQR_BROWSER_SECCOMP="$HOME/dqr-seccomp.json" python3 -B se
 Não execute com sudo, `--privileged`, `--network host`, `--no-sandbox` ou perfil seccomp desabilitado. O acesso ao daemon Docker pode equivaler a privilégios elevados; não exponha a DQR a outros usuários ou redes. O ambiente precisa ter Docker e suporte ao sandbox do Chromium. Se o worker não iniciar, o resultado será inconclusivo; o motor HTTPS permanece independente. O módulo não foi homologado em contêiner neste ambiente de desenvolvimento.
 
 Na interface, abra **Browser**, escolha o monitor ativo, confirme a autorização e execute. Uma renderização por vez, até 60 segundos de processamento (mais limpeza), 60 solicitações ao broker, 2 MiB por recurso, orçamento de 16 MB de dados codificados, 768 MiB de RAM e 1 CPU por contêiner. Limite de 100 execuções persistidas, sem exclusão automática. Screenshots PNG até 1,5 MB, armazenados no SQLite; proteja os backups. O worker é experimental e não está liberado para produção ou sites não confiáveis.
+
+## Incremento 0.11 — Performance Intelligence
+
+A seção **Performance** utiliza as medições HEAD HTTPS dos monitores existentes, sem solicitações adicionais e sem Docker. Cada nova execução registra DNS IPv4 (resolução local), TCP (conexão), TLS (handshake validado) e envio HEAD até os cabeçalhos completos. Fases interrompidas ficam ausentes, não zero. A fase de cabeçalhos não é TTFB exato; o total inclui custos locais não atribuídos. Não mede renderização, Core Web Vitals nem comprova causa raiz ou desempenho do servidor de origem.
+
+Os metadados ficam no JSON de evidências existente, sem alterar o esquema. Medições antigas continuam válidas para histórico HTTPS, mas não são retroativamente decompostas. A API de leitura `/api/availability/performance?host=example.com&hours=24` aceita 1, 24, 168 ou 720 horas. Estatísticas usam somente respostas 2xx com as quatro fases. Degradação é um sinal diagnóstico: três medições completas consecutivas no período acima de ambos os limites (+50% e +200 ms), em relação à mediana de 10–30 amostras completas anteriores; falhas e evidência ausente interrompem a sequência. Não altera o motor de incidentes. Sem inferência sobre períodos não observados.
+
+Atualize com `git pull --ff-only`, mantenha o banco e a chave local, execute `python3 -B -m unittest discover -s tests -v` e `python3 -B server.py`. Faça novas verificações autorizadas e abra Performance. Nenhuma dependência nova.

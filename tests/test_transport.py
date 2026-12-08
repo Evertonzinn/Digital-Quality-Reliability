@@ -42,7 +42,7 @@ class TransportTests(unittest.TestCase):
             conn=factory.return_value;conn.tls_evidence=CERT;conn.getresponse.return_value.__enter__.return_value.status=200
             r=a.probe('example.com')
             resolve.assert_called_once();factory.assert_called_once_with('example.com','1.1.1.1')
-            self.assertEqual(r['evidence'],{'dns':['1.1.1.1','8.8.8.8'],'tls':CERT});conn.request.assert_called_once()
+            self.assertEqual(r['evidence']['dns'],['1.1.1.1','8.8.8.8']);self.assertEqual(r['evidence']['tls'],CERT);self.assertIn('dns_ms',r['evidence']['timings']);self.assertIn('headers_ms',r['evidence']['timings']);conn.request.assert_called_once()
     def test_certificate_metadata_and_fingerprint(self):
         sock=MagicMock();der=b'fixture-certificate';sock.getpeercert.side_effect=[{'issuer':((('commonName','Test CA'),),),'subject':((('commonName','example.com'),),),'notBefore':'Nov  1 00:00:00 2026 GMT','notAfter':'Jan  1 00:00:00 2027 GMT'},der];sock.version.return_value='TLSv1.3'
         v=a.certificate_evidence(sock);self.assertEqual(v['issuer'],'commonName=Test CA');self.assertEqual(v['not_after'],CERT['not_after']);self.assertEqual(v['protocol'],'TLSv1.3');self.assertEqual(v['fingerprint'],hashlib.sha256(der).hexdigest())
