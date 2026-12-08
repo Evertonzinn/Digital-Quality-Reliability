@@ -1,4 +1,4 @@
-# DQR — Digital Quality & Reliability | Workspace 0.5
+# DQR — Digital Quality & Reliability | Workspace 0.6
 
 **Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4.1 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
 
@@ -95,3 +95,7 @@ Cada monitor tem intervalo e próxima execução persistidos. Uma verificação 
 Migração SQLite aditiva: tabela `availability_schedules` e coluna `source` em `availability_runs`, com registros anteriores classificados como manuais. Faça backup com o servidor parado antes de atualizar. Para rollback use uma cópia do backup pré-0.5 com o commit `ee6a024a626b7e3ea4681c4e7ba67d8037a895c1`; não use a v0.4.1 para executar o mesmo banco se houver agendamento ativo. Uma única instância por banco; não execute processos concorrentes. Não há garantia exactly-once após falha abrupta entre a requisição e a persistência.
 
 Os 29 testes Python incluem oito testes do scheduler (rede externa simulada). Teste de contrato Node verifica o formulário de agendamento. Homologação externa e visual deve ser realizada no notebook. Jornadas de conversão continuam sintéticas.
+
+## Incremento 0.6 — histórico HTTPS
+
+Acesse **Histórico HTTPS**, escolha um monitor e período (1h, 24h, 7d ou 30d). Atualize para consultar todas as medições armazenadas no período, não apenas as últimas 100 do painel. As últimas 100 são exibidas em tabela. Taxa de sucesso = OK / (OK + HTTP_ERROR + TLS_ERROR + NETWORK_ERROR + TIMEOUT). REDIRECT, BLOCKED e INCONCLUSIVE são indefinidos, excluídos do denominador; sem resultados conclusivos não há percentual. Latência mínima, média, máxima e P95 (posto mais próximo) incluem somente respostas 2xx; duração inclui DNS, conexão e TLS. Faixas sem medição ficam cinza; não representam uptime nem downtime. Vermelho indica pelo menos uma falha, amarelo indica indefinido sem falha, verde indica apenas sucessos observados, não cobertura integral. Não há inferência de uptime temporal, SLA ou disponibilidade global. Atualização do histórico é manual. Nenhuma migração de dados ou alteração no agendador. Limite global de 10 mil medições permanece; retenção será tratada separadamente. Para rollback, use a versão 0.5 (mesmo esquema) com backup feito com o processo parado.
