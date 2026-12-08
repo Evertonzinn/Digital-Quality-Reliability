@@ -1,5 +1,7 @@
 """Opt-in HTTPS HEAD check. Public HTTPS root only; no redirects, credentials or response bodies."""
 import hashlib
+if __name__ != "__main__":
+    import incident_engine
 import http.client
 import ipaddress
 import json
@@ -93,7 +95,7 @@ def probe(host):
         host = hostname(host)
         address = public_ipv4(host, evidence)
         conn = PinnedHTTPS(host, address)
-        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.7', 'Connection': 'close', 'Accept': '*/*'})
+        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.8', 'Connection': 'close', 'Accept': '*/*'})
         with conn.getresponse() as response:
             code = response.status
         if 200 <= code < 300:
@@ -194,6 +196,7 @@ class Availability:
             c.execute('''CREATE TABLE IF NOT EXISTS availability_transport (
                 run_id INTEGER PRIMARY KEY REFERENCES availability_runs(id),
                 evidence TEXT NOT NULL)''')
+            incident_engine.initialize(c)
             for host in hosts:
                 # CLI is a compatibility import, not an override of an existing pause/archive.
                 if not c.execute('SELECT 1 FROM availability_monitors WHERE host=?', (host,)).fetchone():
@@ -226,7 +229,7 @@ class Availability:
                 due = schedule['next_due'] if schedule and m['state']=='ACTIVE' else None
                 m['next_run_at'] = datetime.fromtimestamp(due, timezone.utc).isoformat(timespec='seconds') if due is not None else None
             return {'monitors': monitors, 'hosts': [m['host'] for m in monitors if m['state']=='ACTIVE'], 'runs': rows, 'latest': latest,
-                    'run_count': c.execute('SELECT count(*) FROM availability_runs').fetchone()[0], 'run_limit': self.MAX_RUNS}
+                    'run_count': c.execute('SELECT count(*) FROM availability_runs').fetchone()[0], 'run_limit': self.MAX_RUNS, 'https_incidents': incident_engine.snapshot(c)}
 
     def create(self, name, url, authorized):
         host, name = monitor_host(url), monitor_name(name)
@@ -267,6 +270,7 @@ class Availability:
             stamp = timestamp()
             c.execute('UPDATE availability_monitors SET state=?,authorized_at=?,updated_at=? WHERE host=?',
                       (state, stamp if state=='ACTIVE' else row['authorized_at'], stamp, host))
+            incident_engine.reset(c, host)
             c.execute("UPDATE availability_schedules SET next_due=CASE WHEN ?='ACTIVE' THEN ?+interval_minutes*60 ELSE NULL END WHERE host=?",
                       (state, int(time.time()), host))
 
@@ -281,11 +285,16 @@ class Availability:
                 raise KeyError('Monitor não encontrado')
             if row['state'] == 'ARCHIVED':
                 raise ValueError('Reative o monitor arquivado antes de configurar o agendamento.')
+            incident_engine.reset(c, host)
             if interval_minutes == 0:
                 c.execute('DELETE FROM availability_schedules WHERE host=?', (host,))
             else:
                 due = int(time.time())+interval_minutes*60 if row['state']=='ACTIVE' else None
                 c.execute('INSERT INTO availability_schedules(host,interval_minutes,next_due) VALUES (?,?,?) ON CONFLICT(host) DO UPDATE SET interval_minutes=excluded.interval_minutes,next_due=excluded.next_due', (host,interval_minutes,due))
+
+    def acknowledge_incident(self, iid):
+        with self.lock, self.connect(self.db) as c:
+            incident_engine.acknowledge(c, iid, timestamp())
 
     def next_due_host(self):
         with self.connect(self.db) as c:
@@ -319,6 +328,7 @@ class Availability:
                 result['id'] = c.execute('INSERT INTO availability_runs(host,created_at,status,http,ip,duration_ms,source) VALUES (?,?,?,?,?,?,?)', tuple(result[k] for k in ('host','created_at','status','http','ip','duration_ms','source'))).lastrowid
                 if evidence:
                     c.execute('INSERT INTO availability_transport(run_id,evidence) VALUES (?,?)', (result['id'],json.dumps(evidence,ensure_ascii=False)))
+                incident_engine.observe(c, result)
                 c.execute('UPDATE availability_schedules SET next_due=?+interval_minutes*60 WHERE host=?', (int(time.time()),host))
             return result
         finally:

@@ -1,4 +1,4 @@
-# DQR — Digital Quality & Reliability | Workspace 0.7
+# DQR — Digital Quality & Reliability | Workspace 0.8
 
 **Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4.1 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
 
@@ -109,3 +109,17 @@ O painel exibe o certificado folha validado pelo contexto TLS padrão (cadeia e 
 DNS mostra o conjunto de IPv4 públicos retornados pelo resolvedor local, não um levantamento autoritativo de todos os RRsets. A conexão permanece pinada ao IP aprovado, com SNI e validação do hostname. Não consulta AAAA, MX, TXT, NS ou CNAME explicitamente. Mudanças no conjunto observado ou fingerprint geram histórico informativo, não incidentes automáticos; rotação CDN/certificado pode ser legítima. A última tentativa e a data da última evidência são distintas. Até 50 mudanças exibidas; total calculado sobre todas as medições retidas. Limite de 10 mil verificações, escopo local, sem autenticação ou SLA. Nenhuma porta adicional.
 
 Backup antes do update com servidor parado. Rollback: use uma cópia do backup pré-0.7 com o commit `a3465c0e0fdf766749566ccd982e44f15d0b095f`. Próximo incremento: Incident Detection Engine.
+
+## Incremento 0.8 — Incident Detection Engine
+
+Incidentes HTTPS reais separados das jornadas sintéticas. A detecção ocorre na mesma transação SQLite da medição, sem requisições adicionais. Não há backfill: somente medições novas após a atualização contam para os limiares.
+
+- Falha HTTPS: duas falhas consecutivas (HTTP_ERROR, TLS_ERROR, NETWORK_ERROR ou TIMEOUT); severidade alta. Recuperação: duas respostas 2xx consecutivas.
+- Latência: três respostas 2xx consecutivas com duração >= 1000 ms; severidade moderada. Recuperação: duas respostas 2xx consecutivas abaixo de 800 ms. A faixa intermediária interrompe a sequência. O limiar é fixo neste incremento, não baseline adaptativa.
+- Redirecionamentos, bloqueios, inconclusivos e falhas de observação interrompem a sequência aplicável. Uma falha de rede local não comprova indisponibilidade global. Lacunas maiores que 15 min no modo manual ou max(120 s, 2 intervalos + 30 s) no modo recorrente reiniciam a contagem. Mudanças de estado/agenda reiniciam sequências, sem resolver incidentes.
+- Reconhecer muda OPEN para ACK; não encerra incidentes. Recuperação confirmada encerra automaticamente. Histórico de abertura, confirmação, última medição e recuperação é preservado. O intervalo observado entre evidências não mede downtime.
+- A tela Incidentes consulta os últimos 200, priorizando ativos, com contagens totais. Não envia notificações externas. O limite de 10 mil medições continua válido.
+
+Migração aditiva (`https_incidents`, `https_streaks`). Faça backup com o servidor parado. Para rollback, use uma cópia do backup anterior com o commit `ce6a2492ac204bbde8de209680c0660a5b1aba58`. O servidor segue local, uma instância por banco, sem autenticação.
+
+Validação adicional: `python3 -B -m unittest discover -s tests -v` e, se Node estiver disponível, `node tests/test_incident_ui.cjs`.
