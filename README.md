@@ -1,4 +1,4 @@
-# DQR — Digital Quality & Reliability | Workspace 0.9
+# DQR — Digital Quality & Reliability | Workspace 0.9.1
 
 **Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4.1 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
 
@@ -8,7 +8,7 @@ Abra `index.html` diretamente no navegador. Não exige servidor nem conexão. É
 
 ## Demonstração interativa local (Debian)
 
-Requisitos: Python 3.10+ com biblioteca padrão. Sem pip, npm, Docker, Maven ou dependências externas.
+Requisitos: Python 3.10+. Para integrações persistentes e seus testes, instale `python3-cryptography` pelo gerenciador de pacotes Debian. Sem npm, Docker ou Maven.
 
 ```bash
 python3 server.py
@@ -143,7 +143,7 @@ export DQR_TELEGRAM_CHAT
 python3 -B server.py
 ```
 
-**E-mail**: utilize um provedor SMTP com TLS implícito na porta 465 e credenciais de aplicação, com remetente e destinatário autorizados. Não há SMTP sem TLS, STARTTLS na porta 587 nem múltiplos destinatários nesta etapa.
+**E-mail**: utilize um provedor SMTP com TLS implícito na porta 465 e credenciais de aplicação, com remetente e destinatário autorizados. Não há SMTP sem TLS. Na v0.9.1, a porta 587 com STARTTLS obrigatório também é suportada; um destinatário por monitor/canal.
 
 ```bash
 export DQR_SMTP_HOST='smtp.seu-provedor.com'
@@ -191,3 +191,18 @@ for f in tests/*.cjs; do node "$f"; done
 ```
 
 **Rollback:** com o servidor parado, guarde uma cópia do banco anterior à atualização. Para voltar à v0.8, use o commit anterior e uma cópia do backup. Não restaure uma outbox anterior e reinicie a v0.9 com credenciais habilitadas sem revisar pendências: restaurar um estado antigo pode reenviar eventos já aceitos externamente. A migração é aditiva. Nenhuma dependência nova.
+
+## Incremento 0.9.1 — Integrações pela interface
+
+No Debian, instale a biblioteca criptográfica do sistema (se ainda não instalada): `sudo apt install python3-cryptography`. Verifique `python3 -c 'from cryptography.hazmat.primitives.ciphers.aead import AESGCM'`. Inicie normalmente com `python3 -B server.py`.
+
+1. Acesse **Notificações → Configurações de integrações**. Na linha do monitor, clique em Configurar no canal Telegram, E-mail SMTP ou Webhook HTTPS.
+2. Preencha todos os campos. O Telegram recebe token do bot e Chat ID. SMTP aceita porta 465 (TLS implícito) ou 587 (STARTTLS obrigatório). Webhook exige URL HTTPS pública e segredo de no mínimo 32 caracteres. Não cole segredos em chats, logs ou commits.
+3. Confirme a autorização e salve. Não ocorre nenhum envio neste momento. Depois, em **Preferências por monitor → Configurar**, habilite o canal e solicite **Enviar teste real**. O histórico mostra o resultado do provedor.
+4. Para trocar o destino/segredo, clique Substituir e informe novamente todos os campos. Salvar desabilita o canal e cancela a fila antiga. Um envio já em curso pode terminar para o destino original, nunca para o novo. Reative explicitamente.
+
+A migração cria uma tabela aditiva, sem dados de demonstração. AES-256-GCM com nonce aleatório e AAD por monitor/canal/revisão. A chave de 32 bytes é criada automaticamente no primeiro cadastro, em `<caminho-do-banco>.key` (padrão `data/dqr.sqlite3.key`), com modo 0600 e proprietário local. O backend não retorna credenciais nem destinos na API. Senhas precisam ser reinformadas ao editar. Faça backup separado e protegido da chave e do banco; a perda da chave impede leitura das integrações, sem fallback para a rota legada. Não compartilhe a chave ou a base. Um processo com acesso ao usuário do servidor e aos dois arquivos consegue descriptografar; isso não substitui autenticação, KMS ou isolamento de produção.
+
+Variáveis de ambiente anteriores continuam compatíveis somente quando não existe integração específica para o monitor/canal. As rotas já habilitadas por ambiente não são migradas nem ativadas automaticamente pela nova configuração. As credenciais do job são capturadas na mesma transação que o claim e entregues ao subprocesso por stdin, não pela linha de comando.
+
+A versão permanece local sem autenticação, não exponha porta ou túnel. Para rollback, pare o processo, preserve banco e chave; revise a fila antes de qualquer restauração, pois estados antigos podem reenviar mensagens já aceitas. A v0.9 não reconhece as novas credenciais. Nenhum provedor externo foi acionado durante os testes.

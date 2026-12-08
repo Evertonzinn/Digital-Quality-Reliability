@@ -10,7 +10,7 @@ from urllib.parse import urlencode, urlsplit, parse_qs
 from lab.lab import LabServer, MODES
 from availability import Availability
 from scheduler import Scheduler
-from notifications import NotificationWorker, configure as configure_notification, enqueue_test
+from notifications import NotificationWorker, configure as configure_notification, enqueue_test, save_integration
 from history import history
 from transport import transport_history
 
@@ -159,6 +159,8 @@ class Handler(BaseHTTPRequestHandler):
                 s.availability.set_state(d.get('host'),d.get('state'),d.get('authorized')); return self.reply(200,{'ok':True})
             if path=='/api/availability/monitors/schedule':
                 s.availability.configure_schedule(d.get('host'),d.get('interval_minutes')); return self.reply(200,{'ok':True})
+            if path=='/api/availability/notifications/integrations':
+                save_integration(s.availability,d.get('host'),d.get('channel'),d.get('fields'),d.get('confirmed')); return self.reply(200,{'ok':True})
             if path=='/api/availability/notifications/preferences':
                 configure_notification(s.availability,d.get('host'),d.get('channel'),d.get('enabled')); return self.reply(200,{'ok':True})
             if path=='/api/availability/notifications/test':
