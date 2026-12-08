@@ -121,6 +121,19 @@ def secured(handler):
             if self.tenant_mode() and re.fullmatch(r'/api/browser/[0-9]{1,9}/screenshot',path):
                 if urlsplit(self.path).query!='organization='+session['organization']:
                     return self.reply(409,{'error':'Organização da evidência divergente.'})
+            if path in ('/billing','/billing.js','/api/billing'):
+                if session['role']!='ADMIN': return self.reply(403,{'error':'Acesso negado.'})
+                if urlsplit(self.path).query: return self.reply(400,{'error':'Parâmetros não permitidos.'})
+                if path=='/api/billing':
+                    import billing
+                    try:
+                        av=self.context.store.availability
+                        with av.connect(av.db) as c:
+                            c.execute('BEGIN')
+                            return self.reply(200,billing.snapshot(c))
+                    except (sqlite3.Error,ValueError): return self.reply(500,{'error':'Falha de leitura comercial.'})
+                root=Path(__file__).resolve().parent/'frontend'
+                return self.reply(200,(root/('billing.html' if path=='/billing' else 'billing.js')).read_bytes(),'text/html; charset=utf-8' if path=='/billing' else 'text/javascript; charset=utf-8')
             if path=='/api/maintenance':
                 if session['role']!='ADMIN': return self.reply(403,{'error':'Acesso negado.'})
                 if urlsplit(self.path).query: return self.reply(400,{'error':'Parâmetros não permitidos.'})

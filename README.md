@@ -376,3 +376,19 @@ O painel estima carga nominal de verificações agendadas e dias restantes até 
 - A vinculação de um monitor possui instante e marca de corte de IDs. Vínculos preexistentes começam na migração para v0.18. Reatribuir ou desvincular e vincular novamente cria uma nova fronteira: dados anteriores continuam na operação da agência, mas não no portal. Medições do mesmo segundo da vinculação são conservadoramente excluídas. Incidentes iniciados antes da fronteira não são compartilhados. Reatribuição durante uma renderização/probe em curso é bloqueada na API. Não há compartilhamento retroativo nesta versão.
 - O administrador pode revogar uma conta e suas sessões; a revogação é definitiva nesta interface. A conta não pode ser promovida a usuário interno. Cliente arquivado não pode consultar dados. MFA e reset de senha por autosserviço, convites e gerenciamento de logotipos estão pendentes. Não compartilhe senhas em URLs/logs.
 - As operações continuam locais. Não exponha o servidor HTTP, não publique o portal externamente e não use esta entrega como prova de segurança SaaS. SQLite DB-per-tenant, limites existentes e pendências dos workers continuam. A prévia estática não inclui contas reais nem acesso a portais. Para rollback, encerre o servidor e restaure código, banco e chave de um backup anterior à migração; **não execute versões antigas sobre bancos com contas de portal**, pois o backend antigo não conhece essa restrição de acesso.
+
+## v0.19 — Commercial foundation (experimental)
+
+Existing/new organizations start in `LOCAL` (free legacy mode: 20 active monitors, no monthly commercial quota; operational storage limit remains). No trial or paid contract is auto-activated. Catalog prices are **hypotheses** in BRL cents: `START_V1` R$299/month, 5 active monitors, 10,000 HTTPS attempts/calendar month UTC; `AGENCY_V1` R$599/month, 20 active monitors, 50,000 attempts/month. The 10,000 raw-record operational cap is separate and may stop checks earlier. Browser, accessibility and other features are not metered by this version. Retention never refunds quota. Counting starts on upgrade; historical checks are not billed retroactively. Each initiated HTTPS attempt consumes one unit even on crash or inconclusive outcome.
+
+Admin-only **Comercial** shows contract, current usage, revisions, contracted MRR and annualized ARR. These are not revenue collected or accounting entries. No payment gateway, invoices, proration, renewals, or automatic charge. Only the trusted local Linux operator can change contracts, with the server stopped and exclusive catalog/database locks. Back up the data directory and key separately before changing contracts. Examples (adjust end date; exclusive midnight UTC):
+
+```bash
+python3 -B billing.py --org local
+python3 -B billing.py --summary
+python3 -B billing.py --org local --plan START_V1 --state TRIAL --ends 2026-12-20
+# Only for a separately agreed contract; no financial action or collection:
+python3 -B billing.py --org local --plan START_V1 --state ACTIVE --ends 2027-01-08
+```
+
+States: trial (once, max 14 days), active, past due, cancelled, expired (derived at expiration). Expired/past-due/cancelled contracts block new HTTPS checks and monitor activation; history stays accessible and monitors can be paused. Downgrade requires pausing excess active monitors; plan changes do not reset usage. No public deployment: shared process and SQLite remain experimental. For rollback stop the server and restore pre-upgrade data and key along with the prior commit; older code does not enforce the new commercial limits. A local operator can always modify files; this is not a tamper-proof financial ledger.
