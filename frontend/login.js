@@ -1,0 +1,3 @@
+'use strict';
+const form=document.querySelector('#login-form'),status=document.querySelector('#login-status');
+form.addEventListener('submit',async e=>{e.preventDefault();const button=form.querySelector('button');button.disabled=true;status.textContent='Validando…';try{const data=Object.fromEntries(new FormData(form));const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const body=await r.json();if(!r.ok)throw Error(body.error||'Falha na autenticação');form.reset();location.replace('/')}catch(error){status.textContent=error.message;form.elements.password.value='';form.elements.code.value=''}finally{button.disabled=false}});
