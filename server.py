@@ -6,10 +6,11 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import build_opener, ProxyHandler, Request
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode, urlsplit, parse_qs
 from lab.lab import LabServer, MODES
 from availability import Availability
 from scheduler import Scheduler
+from history import history
 
 ROOT = Path(__file__).resolve().parent
 LABELS = {'healthy':'Entrega correta','silent_drop':'Descarte silencioso','wrong_id':'Identificador divergente','form_rejected':'Formulário rejeitado','destination_unavailable':'Destino indisponível','duplicate':'Entrega duplicada'}
@@ -116,6 +117,15 @@ class Handler(BaseHTTPRequestHandler):
         path=urlsplit(self.path).path
         if path=='/api/state': return self.reply(200,self.server.store.snapshot())
         if path=='/api/availability': return self.reply(200,self.server.store.availability.snapshot())
+        if path=='/api/availability/history':
+            try:
+                q=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
+                if set(q)!={'host','hours'} or any(len(v)!=1 for v in q.values()):
+                    raise ValueError('Informe host e período.')
+                return self.reply(200,history(self.server.store.availability,q['host'][0],int(q['hours'][0])))
+            except ValueError as e: return self.reply(400,{'error':str(e)})
+            except KeyError: return self.reply(404,{'error':'Monitor não encontrado'})
+            except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência'})
         if path=='/api/health': return self.reply(200,{'status':'UP','environment':'LAB_HTTP'})
         files={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
         if path in files:
