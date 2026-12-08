@@ -320,3 +320,26 @@ O banco padrão permanece `data/dqr.sqlite3` e a porta 8095. Sessões não são 
 ### Backup e rollback
 
 Pare o processo, faça backup do banco e da chave `.key` (se existente) em locais protegidos, antes de atualizar. As tabelas `auth_*` são aditivas, não alteram as medições. Se precisar voltar à v0.15, restaure o backup anterior e o código anterior em ambiente exclusivamente local; aquela versão não protege a API com login. Nunca exponha a v0.15 ou v0.16 publicamente.
+
+## v0.16.1 — Organizações em um listener local (experimental)
+
+`tenant_server.py` utiliza o catálogo local `data/organizations.sqlite3`, um único listener autenticado e bancos SQLite independentes. A organização `local` preserva `data/dqr.sqlite3`, seus usuários, histórico e chave; outras organizações usam `data/organizations/<slug>/dqr.sqlite3` e chave própria. O login seleciona a organização, a sessão é validada exclusivamente no banco correspondente e as rotas operacionais usam esse contexto, nunca parâmetros de tenant fornecidos no corpo. O mesmo nome de usuário pode existir em organizações diferentes. Cookies do servidor anterior não são reaproveitados. A troca de organização exige novo login; use perfis de navegador distintos para sessões simultâneas.
+
+**Não é multi-tenancy definitivo de produção.** Limite experimental de três organizações, incluindo `local`; os limites existentes de monitores, execuções e usuários são por banco. Agendadores e filas são independentes; apenas uma renderização simultânea para toda a instalação. O processo e o usuário do SO ainda são compartilhados. Sem TLS público, SSO, administração web central, quotas de billing, isolamento de processos por tenant, gestão global de capacidade ou PostgreSQL. Não expor em rede.
+
+Com o servidor parado, preserve os bancos e suas chaves em backups protegidos. Para usar a conta existente, inicie:
+
+```bash
+python3 -B tenant_server.py --list
+python3 -B tenant_server.py
+```
+
+Na tela de login, informe organização `local`, usuário e senha existentes. Para criar uma organização vazia (senha solicitada sem eco), pare o servidor e execute:
+
+```bash
+python3 -B tenant_server.py --create-org agencia-b --name 'Agência B' --admin admin --mfa
+python3 -B tenant_server.py --create-user operador --org agencia-b --role OPERATOR
+python3 -B tenant_server.py
+```
+
+Use `--mfa` se tiver um autenticador disponível; sem a opção, a conta será criada sem TOTP. Não há cadastro público. O catálogo e as operações de provisionamento são do operador local; não há papel de superadmin na API. Bancos/links preexistentes não são adotados automaticamente, e a inicialização falha se um banco registrado estiver ausente. Se o provisionamento falhar depois de criar arquivos, eles permanecem para revisão local; não apague arquivos desconhecidos. Não executar o modo central e o modo standalone no mesmo banco simultaneamente (lock exclusivo). Credenciais globais `DQR_SMTP_*`, `DQR_TELEGRAM_*` e `DQR_WEBHOOK_*` devem ser removidas do ambiente antes de iniciar o modo central; configure integrações por monitor. As integrações criptografadas existentes permanecem válidas. Backups devem incluir o catálogo, cada banco e sua chave correspondente, armazenados com segurança; não copiar uma chave entre organizações. A restauração deve ser feita com o servidor parado. Rollback local: pare o modo central e execute `python3 -B server.py` para acessar somente a organização `local` original. Não remova o catálogo ou bancos dos demais tenants.
