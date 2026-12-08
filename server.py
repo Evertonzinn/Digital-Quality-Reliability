@@ -13,6 +13,7 @@ from scheduler import Scheduler
 from notifications import NotificationWorker, configure as configure_notification, enqueue_test, save_integration
 from history import history
 from transport import transport_history
+from browser_engine import BrowserEngine
 
 ROOT = Path(__file__).resolve().parent
 LABELS = {'healthy':'Entrega correta','silent_drop':'Descarte silencioso','wrong_id':'Identificador divergente','form_rejected':'Formulário rejeitado','destination_unavailable':'Destino indisponível','duplicate':'Entrega duplicada'}
@@ -62,6 +63,7 @@ def trace_probe(base, mode):
 class Store:
     def __init__(self,path,base,hosts=()):
         self.availability=Availability(path,connect,hosts)
+        self.browser=BrowserEngine(self.availability)
         self.path=path; self.base=base; self.lock=threading.RLock()
         with connect(path) as c:
             c.executescript('''CREATE TABLE IF NOT EXISTS journeys(id INTEGER PRIMARY KEY, name TEXT NOT NULL, client TEXT NOT NULL, mode TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -118,7 +120,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host(): return self.reply(403,{'error':'Host não permitido'})
         path=urlsplit(self.path).path
         if path=='/api/state': return self.reply(200,self.server.store.snapshot())
-        if path=='/api/availability': return self.reply(200,self.server.store.availability.snapshot())
+        if path=='/api/availability':
+            data=self.server.store.availability.snapshot(); data['browser']=self.server.store.browser.snapshot()
+            return self.reply(200,data)
+        if path=='/api/browser': return self.reply(200,self.server.store.browser.snapshot())
+        m=re.fullmatch(r'/api/browser/(\d{1,9})/screenshot',path)
+        if m:
+            try: return self.reply(200,self.server.store.browser.screenshot(int(m[1])),'image/png')
+            except KeyError: return self.reply(404,{'error':'Evidência indisponível'})
         if path=='/api/availability/history':
             try:
                 q=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
@@ -152,6 +161,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<=4096: raise ValueError('Corpo inválido')
             d=json.loads(self.rfile.read(n)); path=urlsplit(self.path).path; s=self.server.store
             if not isinstance(d,dict): raise ValueError('Objeto obrigatório')
+            if path=='/api/browser/run': return self.reply(201,s.browser.run(d.get('host'),d.get('confirmed')))
             if path=='/api/availability/monitors': return self.reply(201,{'host':s.availability.create(d.get('name'),d.get('url'),d.get('authorized'))})
             if path=='/api/availability/monitors/rename':
                 s.availability.rename(d.get('host'),d.get('name')); return self.reply(200,{'ok':True})

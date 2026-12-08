@@ -1,4 +1,4 @@
-# DQR — Digital Quality & Reliability | Workspace 0.9.1
+# DQR — Digital Quality & Reliability | Workspace 0.10
 
 **Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4.1 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
 
@@ -206,3 +206,24 @@ A migração cria uma tabela aditiva, sem dados de demonstração. AES-256-GCM c
 Variáveis de ambiente anteriores continuam compatíveis somente quando não existe integração específica para o monitor/canal. As rotas já habilitadas por ambiente não são migradas nem ativadas automaticamente pela nova configuração. As credenciais do job são capturadas na mesma transação que o claim e entregues ao subprocesso por stdin, não pela linha de comando.
 
 A versão permanece local sem autenticação, não exponha porta ou túnel. Para rollback, pare o processo, preserve banco e chave; revise a fila antes de qualquer restauração, pois estados antigos podem reenviar mensagens já aceitas. A v0.9 não reconhece as novas credenciais. Nenhum provedor externo foi acionado durante os testes.
+
+
+## Incremento 0.10 — Browser Execution Engine (experimental)
+
+A seção Browser permite renderizar manualmente a raiz HTTPS de monitores ativos e autorizados, com screenshot, presença de `body`, contagem de erros JavaScript, erros HTTP e bloqueios. O Chromium roda sem rede, sem montagens do host, sem credenciais, como usuário não-root e com sandbox habilitado. O intermediário no host aceita somente GET HTTPS da mesma origem, valida DNS público IPv4 e fixa o IP, valida TLS, não segue redirects, não envia cookies nem credenciais e limita recursos, volume e duração. Recursos externos, service workers e métodos diferentes de GET não são suportados. GET pode ter efeitos no servidor mal projetado: use apenas páginas públicas de sua propriedade ou expressamente autorizadas. O resultado é uma renderização mediada e não mede Core Web Vitals, velocidade de uma sessão normal, login, formulários ou entrega de leads.
+
+O recurso fica desligado por padrão. Para homologação em um notebook com Docker funcionando (preferencialmente rootless), execute a partir da raiz do projeto:
+
+```bash
+docker build -t dqr-browser:0.10 browser_worker
+```
+
+Utilize o perfil seccomp oficial do Playwright, compatível com sandbox Chromium, conforme https://playwright.dev/python/docs/docker. Salve o arquivo em `~/dqr-seccomp.json`, confira sua origem e inicie:
+
+```bash
+DQR_BROWSER_ENABLED=1 DQR_BROWSER_SECCOMP="$HOME/dqr-seccomp.json" python3 -B server.py
+```
+
+Não execute com sudo, `--privileged`, `--network host`, `--no-sandbox` ou perfil seccomp desabilitado. O acesso ao daemon Docker pode equivaler a privilégios elevados; não exponha a DQR a outros usuários ou redes. O ambiente precisa ter Docker e suporte ao sandbox do Chromium. Se o worker não iniciar, o resultado será inconclusivo; o motor HTTPS permanece independente. O módulo não foi homologado em contêiner neste ambiente de desenvolvimento.
+
+Na interface, abra **Browser**, escolha o monitor ativo, confirme a autorização e execute. Uma renderização por vez, até 60 segundos de processamento (mais limpeza), 60 solicitações ao broker, 2 MiB por recurso, orçamento de 16 MB de dados codificados, 768 MiB de RAM e 1 CPU por contêiner. Limite de 100 execuções persistidas, sem exclusão automática. Screenshots PNG até 1,5 MB, armazenados no SQLite; proteja os backups. O worker é experimental e não está liberado para produção ou sites não confiáveis.
