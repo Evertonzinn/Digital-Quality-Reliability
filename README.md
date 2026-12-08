@@ -1,4 +1,4 @@
-# DQR — Digital Quality & Reliability | Workspace 0.8
+# DQR — Digital Quality & Reliability | Workspace 0.9
 
 **Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4.1 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
 
@@ -123,3 +123,71 @@ Incidentes HTTPS reais separados das jornadas sintéticas. A detecção ocorre n
 Migração aditiva (`https_incidents`, `https_streaks`). Faça backup com o servidor parado. Para rollback, use uma cópia do backup anterior com o commit `ce6a2492ac204bbde8de209680c0660a5b1aba58`. O servidor segue local, uma instância por banco, sem autenticação.
 
 Validação adicional: `python3 -B -m unittest discover -s tests -v` e, se Node estiver disponível, `node tests/test_incident_ui.cjs`.
+
+
+## Incremento 0.9 — Notification Engine
+
+Abertura e recuperação de incidentes HTTPS reais geram eventos em uma outbox SQLite, na mesma transação do incidente, somente para os canais habilitados no monitor. Não há envio retroativo; habilitar durante um incidente pode gerar apenas a recuperação futura. Jornadas sintéticas nunca alimentam a fila. A instalação permanece vazia e não envia nada por padrão.
+
+### Configurar canais (opcional)
+
+Os destinos são globais para o operador local e não são definidos pela interface. Um monitor pode habilitar cada canal separadamente. As variáveis abaixo são exemplos; configure somente canais desejados. Reinicie o processo após definir ou alterar as variáveis. Não coloque tokens, senhas ou destinos privados no Git, no histórico de comandos ou em capturas. Para segredos, use leitura silenciosa. Se usar um arquivo de ambiente local protegido, ele não é carregado automaticamente por Python; exporte as variáveis de modo seguro antes da inicialização.
+
+**Telegram**: crie um bot autorizado via BotFather, inicie a conversa com ele (ou conceda acesso ao grupo autorizado), obtenha o chat ID por um fluxo autorizado e configure:
+
+```bash
+read -rsp 'Token do bot: ' DQR_TELEGRAM_TOKEN; echo
+export DQR_TELEGRAM_TOKEN
+read -rp 'Chat ID: ' DQR_TELEGRAM_CHAT
+export DQR_TELEGRAM_CHAT
+python3 -B server.py
+```
+
+**E-mail**: utilize um provedor SMTP com TLS implícito na porta 465 e credenciais de aplicação, com remetente e destinatário autorizados. Não há SMTP sem TLS, STARTTLS na porta 587 nem múltiplos destinatários nesta etapa.
+
+```bash
+export DQR_SMTP_HOST='smtp.seu-provedor.com'
+export DQR_SMTP_FROM='alertas@seu-dominio.com'
+export DQR_SMTP_TO='responsavel@seu-dominio.com'
+read -rp 'Usuário SMTP: ' DQR_SMTP_USER
+export DQR_SMTP_USER
+read -rsp 'Senha de aplicação SMTP: ' DQR_SMTP_PASSWORD; echo
+export DQR_SMTP_PASSWORD
+python3 -B server.py
+```
+
+**Webhook**: configure uma URL HTTPS pública autorizada, sem query, fragmento, credenciais ou porta alternativa, e um segredo aleatório de pelo menos 32 caracteres compartilhado com o receptor.
+
+```bash
+read -rp 'URL HTTPS do receptor: ' DQR_WEBHOOK_URL
+export DQR_WEBHOOK_URL
+read -rsp 'Segredo HMAC: ' DQR_WEBHOOK_SECRET; echo
+export DQR_WEBHOOK_SECRET
+python3 -B server.py
+```
+
+O receptor deve verificar `X-DQR-Signature: sha256=<hex>` com HMAC-SHA256 do corpo HTTP bruto e deduplicar pelo `Idempotency-Key`/`event_id`, inclusive em casos de retry. Deve responder 2xx somente após aceitar a mensagem; não seguir redirecionamentos. O payload contém domínio, evento, ID, timestamp e evidência do incidente; não inclui credenciais, dados de clientes nem corpos de respostas do site monitorado.
+
+### Homologação
+
+1. Em **Notificações**, verifique se o canal aparece configurado. O indicador valida formato/presença, não credenciais nem conectividade.
+2. Em um monitor ativo, selecione **Configurar → Habilitar / reconfirmar**, marque autorização e confirme.
+3. Escolha **Enviar teste real**. Confirme o envio. O worker processa a fila em segundo plano e a página atualiza aproximadamente a cada 10 segundos.
+4. Confira a mensagem no destino e abra os detalhes da notificação. O estado `ACCEPTED` significa aceite do provedor, não prova de leitura, entrega final ou SLA.
+5. Incidentes confirmados e recuperações posteriores serão enfileirados automaticamente. Não provoque indisponibilidade de sistemas de produção para testar. Use o botão de teste ou os testes automatizados.
+
+### Confiabilidade e limites
+
+- Worker local separado do agendador, um envio por vez, timeout global de 20 segundos em subprocesso. Não há I/O externo na transação da medição. O shutdown pode aguardar o término de um envio em curso.
+- Chave única por incidente/evento/canal; identificador estável em tentativas; fila persistente e ordenação por monitor/canal. Desabilitar ou pausar/arquivar cancela pendências, não interrompe um envio já reclamado. Alteração de destino exige reconfirmação e não redireciona eventos antigos.
+- Até três tentativas para rejeição explícita recuperável (SMTP 4xx e HTTP 429 compatível com backoff). Intervalos de 60 e 120 segundos; se Retry-After exceder o backoff ou não for interpretável, registra falha em vez de ignorá-lo. Falhas de transporte, 5xx HTTP e interrupção após claim ficam como entrega incerta e não são reenviadas automaticamente. Claim interrompido torna-se incerto após 60 segundos; fila com mais de 24 horas é cancelada. Não prometemos exactly-once externo.
+- Requisições de entrega usam DNS IPv4 público validado e fixado, TLS com validação de hostname e sem redirects. Segredos apenas no ambiente do processo; API não retorna tokens, senhas, endereços de entrega ou hashes de rota. O banco e as exportações continuam contendo dados operacionais; proteja-os. Uma única instância local por banco, sem autenticação e sem publicação externa.
+- Testes explícitos limitados a um por monitor/canal a cada minuto e 20 por hora no total. A interface exibe as últimas 100 notificações e tentativas associadas. Retenção automática permanece pendente. Nenhum provedor externo foi usado nos testes automatizados; homologue as credenciais no próprio notebook.
+
+```bash
+python3 -B -m unittest discover -s tests -v
+node --check frontend/app.js
+for f in tests/*.cjs; do node "$f"; done
+```
+
+**Rollback:** com o servidor parado, guarde uma cópia do banco anterior à atualização. Para voltar à v0.8, use o commit anterior e uma cópia do backup. Não restaure uma outbox anterior e reinicie a v0.9 com credenciais habilitadas sem revisar pendências: restaurar um estado antigo pode reenviar eventos já aceitos externamente. A migração é aditiva. Nenhuma dependência nova.

@@ -10,6 +10,7 @@ from urllib.parse import urlencode, urlsplit, parse_qs
 from lab.lab import LabServer, MODES
 from availability import Availability
 from scheduler import Scheduler
+from notifications import NotificationWorker, configure as configure_notification, enqueue_test
 from history import history
 from transport import transport_history
 
@@ -158,6 +159,10 @@ class Handler(BaseHTTPRequestHandler):
                 s.availability.set_state(d.get('host'),d.get('state'),d.get('authorized')); return self.reply(200,{'ok':True})
             if path=='/api/availability/monitors/schedule':
                 s.availability.configure_schedule(d.get('host'),d.get('interval_minutes')); return self.reply(200,{'ok':True})
+            if path=='/api/availability/notifications/preferences':
+                configure_notification(s.availability,d.get('host'),d.get('channel'),d.get('enabled')); return self.reply(200,{'ok':True})
+            if path=='/api/availability/notifications/test':
+                return self.reply(201,{'id':enqueue_test(s.availability,d.get('host'),d.get('channel'))})
             if path=='/api/availability/incidents/ack':
                 s.availability.acknowledge_incident(d.get('id')); return self.reply(200,{'ok':True})
             if path=='/api/availability/run': return self.reply(200,{'result':s.availability.run(d.get('host'))})
@@ -174,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8095); p.add_argument('--db',type=Path,default=ROOT/'data'/'dqr.sqlite3'); p.add_argument('--allow-host',action='append',default=[],help='Importa novo monitor HTTPS autorizado; repetível, não reativa existentes'); a=p.parse_args(); a.db.parent.mkdir(parents=True,exist_ok=True)
-    lab=None; thread=None; scheduler=None
+    lab=None; thread=None; scheduler=None; notification_worker=None
     def interrupt(signum, frame):
         # Ignore subsequent Ctrl+C while the first interruption unwinds/cleans up.
         signal.signal(signal.SIGINT, signal.SIG_IGN)
@@ -184,7 +189,7 @@ def main():
         lab=LabServer(); thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
         store=Store(a.db,f'http://127.0.0.1:{lab.server_port}',a.allow_host)
         with ThreadingHTTPServer(('127.0.0.1',a.port),Handler) as server:
-            server.store=store; scheduler=Scheduler(store.availability); scheduler.start(); print(f'DQR laboratório: http://127.0.0.1:{server.server_port}',flush=True)
+            server.store=store; scheduler=Scheduler(store.availability); scheduler.start(); notification_worker=NotificationWorker(store.availability); notification_worker.start(); print(f'DQR laboratório: http://127.0.0.1:{server.server_port}',flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
         pass
@@ -193,6 +198,8 @@ def main():
         try:
             if scheduler is not None:
                 scheduler.stop()
+            if notification_worker is not None:
+                notification_worker.stop()
             if lab is not None:
                 if thread is not None and thread.is_alive():
                     lab.shutdown(); thread.join()

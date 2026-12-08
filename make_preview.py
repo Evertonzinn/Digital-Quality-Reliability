@@ -11,6 +11,7 @@ def main():
             store=Store(Path(tmp)/'preview.sqlite3',f'http://127.0.0.1:{lab.server_port}')
             snapshot=store.snapshot()
             availability_snapshot=store.availability.snapshot()
+            availability_snapshot['notifications']['channels']={k:False for k in availability_snapshot['notifications']['channels']}
     finally: lab.shutdown(); lab.server_close(); thread.join()
     # Do not include arbitrary user-provided values; snapshot is empty.
     data=json.dumps(snapshot,ensure_ascii=False).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
@@ -18,7 +19,7 @@ def main():
     js=(ROOT/'frontend/app.js').read_text(); css=(ROOT/'frontend/style.css').read_text(); html=(ROOT/'frontend/index.html').read_text()
     start=js.index('async function api('); end=js.index('\nasync function refresh',start)
     js=js[:start]+f"const offlineSnapshot={data};\nconst offlineAvailability={availability_data};\nasync function api(path,data){{if(path==='/api/state'&&data===undefined)return offlineSnapshot;if(path==='/api/availability'&&data===undefined)return offlineAvailability;throw Error('Prévia somente leitura. Execute server.py para realizar novos testes.')}}"+js[end:]
-    js=js.replace("if(busy)document.querySelectorAll('[data-action]').forEach(b=>b.disabled=true)","document.querySelectorAll('[data-action]').forEach(b=>{if(['new','all','run','edit','ack','https-run','monitor-new','monitor-edit','monitor-pause','monitor-activate','monitor-archive','monitor-schedule','https-ack','incidents-refresh'].includes(b.dataset.action)){b.disabled=true;b.title='Disponível no laboratório local'}})")
+    js=js.replace("if(busy)document.querySelectorAll('[data-action]').forEach(b=>b.disabled=true)","document.querySelectorAll('[data-action]').forEach(b=>{if(['new','all','run','edit','ack','https-run','monitor-new','monitor-edit','monitor-pause','monitor-activate','monitor-archive','monitor-schedule','https-ack','incidents-refresh','notification-config','notification-refresh'].includes(b.dataset.action)){b.disabled=true;b.title='Disponível no laboratório local'}})")
     js=js.replace('setTimeout(pollAvailability,10000);','')
     html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script src="app.js"></script>','<script>'+js+'</script>')
     html=html.replace('LOCAL · HTTPS','PRÉVIA · OFFLINE').replace('Ambiente local controlado','Prévia navegável · somente leitura').replace('Monitores HTTPS autorizados e jornadas de conversão sintéticas. Nenhum CRM real é acessado.','Workspace vazio. Para cadastrar monitores e realizar testes, execute o projeto local.').replace('Operação local','Prévia sem dados')
