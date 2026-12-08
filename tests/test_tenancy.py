@@ -82,6 +82,13 @@ class TenancyTest(unittest.TestCase):
             self.assertIn(b'B secret monitor',call('/api/availability',cookie=cb)[1]);self.assertNotIn(b'A secret monitor',call('/api/availability',cookie=cb)[1])
             self.assertEqual(call('/api/availability',cookie=cb,expected='local')[0],409)
             self.assertEqual(call('/api/maintenance',cookie=cb,expected='local')[0],409)
+            import billing,time
+            with connect(a.path) as conn:
+                conn.execute('BEGIN IMMEDIATE');billing.change(conn,'START_V1','ACTIVE',int(time.time())+86400)
+            self.assertEqual(json.loads(call('/api/billing',cookie=ca)[1])['contract']['plan'],'START_V1')
+            self.assertEqual(json.loads(call('/api/billing',cookie=cb)[1])['contract']['plan'],'LOCAL')
+            self.assertEqual(call('/api/billing?org=local',cookie=cb)[0],400)
+            self.assertEqual(call('/api/billing',cookie=cb,expected='local')[0],409)
             self.assertEqual(call('/api/maintenance?org=local',cookie=cb)[0],400)
             self.assertEqual(call('/api/maintenance')[0],401)
             import maintenance

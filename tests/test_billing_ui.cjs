@@ -1,0 +1,7 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const els=new Map(),el=s=>{if(!els.has(s))els.set(s,{innerHTML:'',textContent:'',addEventListener(){}});return els.get(s)};
+const calls=[];let fail=false;
+const data={contract:{plan:'LOCAL',effective_state:'LOCAL',monitor_limit:20,check_limit:null,price_cents:0,ends_at:null},active_monitors:0,attempts:0,month_utc:'2026-12',contracted_mrr_cents:0,contracted_arr_cents:0,catalog:[{code:'<test>',price_cents:29900,monitor_limit:5,check_limit:10000}],history:[]};
+const ctx=vm.createContext({document:{querySelector:el},location:{replace(){}},fetch:async(p,o)=>{calls.push([p,o]);return {status:fail?403:200,ok:!fail,json:async()=>fail?{error:'Acesso negado'}:p.endsWith('session')?{role:'ADMIN',organization:'local'}:data}}});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../frontend/billing.js'),'utf8'),ctx);
+(async()=>{await new Promise(r=>setImmediate(r));assert.match(el('#billing-content').innerHTML,/Sem quota comercial/);assert.match(el('#billing-content').innerHTML,/&lt;test&gt;/);assert.equal(calls.at(-1)[1].headers['X-DQR-Organization'],'local');fail=true;await vm.runInContext('refresh()',ctx);assert.equal(el('#status').textContent,'Acesso negado');console.log('Billing UI: scoped GET, escaping, legacy and error states OK')})().catch(e=>{console.error(e);process.exitCode=1});

@@ -3,6 +3,7 @@ import hashlib
 if __name__ != "__main__":
     import incident_engine
     import notifications
+    import billing
 import http.client
 import ipaddress
 import json
@@ -217,6 +218,7 @@ class Availability:
             c.execute('''CREATE TABLE IF NOT EXISTS availability_transport (
                 run_id INTEGER PRIMARY KEY REFERENCES availability_runs(id),
                 evidence TEXT NOT NULL)''')
+            billing.initialize(c)
             incident_engine.initialize(c)
             notifications.initialize(c)
             from conversion import initialize as initialize_conversion
@@ -236,6 +238,7 @@ class Availability:
     def _check_capacity(self, c, *, new=False, activate=False):
         if new and c.execute('SELECT count(*) FROM availability_monitors').fetchone()[0] >= self.MAX_MONITORS:
             raise ValueError('Limite de 100 monitores cadastrados, incluindo arquivados.')
+        if activate: billing.check_activation(c)
         if activate and c.execute("SELECT count(*) FROM availability_monitors WHERE state='ACTIVE'").fetchone()[0] >= self.MAX_ACTIVE:
             raise ValueError('Limite de 20 monitores ativos. Pause outro monitor primeiro.')
 
@@ -253,7 +256,7 @@ class Availability:
                 due = schedule['next_due'] if schedule and m['state']=='ACTIVE' else None
                 m['next_run_at'] = datetime.fromtimestamp(due, timezone.utc).isoformat(timespec='seconds') if due is not None else None
             return {'monitors': monitors, 'hosts': [m['host'] for m in monitors if m['state']=='ACTIVE'], 'runs': rows, 'latest': latest,
-                    'run_count': c.execute('SELECT count(*) FROM availability_runs').fetchone()[0], 'run_limit': self.MAX_RUNS, 'https_incidents': incident_engine.snapshot(c), 'notifications': notifications.snapshot(c,db=self.db)}
+                    'active_limit': billing.contract(c)['monitor_limit'], 'run_count': c.execute('SELECT count(*) FROM availability_runs').fetchone()[0], 'run_limit': self.MAX_RUNS, 'https_incidents': incident_engine.snapshot(c), 'notifications': notifications.snapshot(c,db=self.db)}
 
     def create(self, name, url, authorized):
         host, name = monitor_host(url), monitor_name(name)
@@ -326,6 +329,7 @@ class Availability:
 
     def next_due_host(self):
         with self.connect(self.db) as c:
+            if not billing.can_probe(c): return None
             if c.execute('SELECT count(*) FROM availability_runs').fetchone()[0] >= self.MAX_RUNS:
                 return None
             row = c.execute("SELECT s.host FROM availability_schedules s JOIN availability_monitors m ON m.host=s.host WHERE m.state='ACTIVE' AND s.next_due<=? ORDER BY s.next_due,s.host LIMIT 1", (int(time.time()),)).fetchone()
@@ -348,6 +352,9 @@ class Availability:
             # Persist the interval across restarts, in addition to the monotonic process guard.
             if time.monotonic()-self.last.get(host, float('-inf')) < 15 or (prior and (datetime.now(timezone.utc)-datetime.fromisoformat(prior['created_at'])).total_seconds() < 15):
                 raise ValueError('Aguarde 15 segundos entre verificações do mesmo domínio.')
+            with self.connect(self.db) as c:
+                c.execute('BEGIN IMMEDIATE')
+                billing.reserve(c)
             self.last[host] = time.monotonic()
             result = bounded_probe(host)
             evidence = result.pop('evidence', None)

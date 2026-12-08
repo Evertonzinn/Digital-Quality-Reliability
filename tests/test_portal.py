@@ -102,7 +102,7 @@ class PortalTest(unittest.TestCase):
             cookie=h['Set-Cookie'].split(';')[0];s=json.loads(call('/api/auth/session',cookie=cookie)[1]);return cookie,s['csrf']
         a,acsrf=login('admin');c,ccsrf=login('clienta');v,_=login('internal')
         self.assertIn(b'/portal.js',call('/',cookie=c)[1]);self.assertIn(b'/portal-admin',call('/',cookie=a)[1]);self.assertEqual(call('/api/portal/admin',cookie=v)[0],403)
-        for path in ['/api/state','/api/availability','/api/browser','/api/browser/1/screenshot','/api/availability/history?host=example.org&hours=24','/api/reports/https.pdf?host=example.com&hours=24','/api/auth/audit','/api/maintenance','/portal-admin','/app.js']:
+        for path in ['/api/state','/api/availability','/api/browser','/api/browser/1/screenshot','/api/availability/history?host=example.org&hours=24','/api/reports/https.pdf?host=example.com&hours=24','/api/auth/audit','/api/maintenance','/api/billing','/billing','/billing.js','/portal-admin','/app.js']:
             self.assertEqual(call(path,cookie=c)[0],403,path)
         self.assertEqual(call('/api/portal/dashboard?client_id=2',cookie=c)[0],403)
         code,body,_=call('/api/portal/dashboard',cookie=c);self.assertEqual(code,200);self.assertIn(b'example.com',body);self.assertNotIn(b'example.org',body)
