@@ -1,4 +1,4 @@
-"""Local customer portfolio; grouping is NOT tenant isolation or RBAC."""
+"""Customer portfolio and assignment watermarks; portal authorization lives in portal.py."""
 import time
 from availability import hostname, monitor_name
 
@@ -10,6 +10,23 @@ def initialize(c):
     c.execute('''CREATE TABLE IF NOT EXISTS portfolio_assignments (
         host TEXT PRIMARY KEY REFERENCES availability_monitors(host),
         client_id INTEGER NOT NULL REFERENCES portfolio_clients(id))''')
+    # Keep a cutover watermark for every assignment. Existing assignments start
+    # at migration time; old observations are never implicitly shared.
+    c.execute("""CREATE TABLE IF NOT EXISTS portal_boundaries (
+        host TEXT PRIMARY KEY REFERENCES portfolio_assignments(host) ON DELETE CASCADE,
+        since TEXT NOT NULL, after_run INTEGER NOT NULL, after_browser INTEGER NOT NULL)""")
+    values="""SELECT host,strftime('%Y-%m-%dT%H:%M:%S+00:00','now'),
+        coalesce((SELECT max(id) FROM availability_runs WHERE host=a.host),0),
+        coalesce((SELECT max(id) FROM browser_runs WHERE host=a.host),0)
+        FROM portfolio_assignments a"""
+    c.execute('INSERT OR IGNORE INTO portal_boundaries '+values)
+    for operation,condition in [('INSERT',''),('UPDATE OF client_id',' WHEN OLD.client_id<>NEW.client_id')]:
+        trigger='portal_boundary_'+operation.split()[0].lower()
+        c.execute(f"""CREATE TRIGGER IF NOT EXISTS {trigger} AFTER {operation} ON portfolio_assignments{condition}
+            BEGIN INSERT INTO portal_boundaries {values} WHERE a.host=NEW.host
+            ON CONFLICT(host) DO UPDATE SET since=excluded.since,after_run=excluded.after_run,after_browser=excluded.after_browser; END""")
+    c.execute("""CREATE TABLE IF NOT EXISTS portal_brand (
+        singleton INTEGER PRIMARY KEY CHECK(singleton=1), name TEXT NOT NULL, color TEXT NOT NULL)""")
 
 
 def create(av,name):
@@ -24,13 +41,16 @@ def create(av,name):
 def assign(av,host,client_id):
     host=hostname(host)
     if client_id is not None and (type(client_id) is not int or client_id<1): raise ValueError('Cliente inválido.')
-    with av.connect(av.db) as c:
-        c.execute('BEGIN IMMEDIATE')
-        if not c.execute('SELECT 1 FROM availability_monitors WHERE host=?',(host,)).fetchone(): raise KeyError('Monitor não encontrado.')
-        if client_id is None: c.execute('DELETE FROM portfolio_assignments WHERE host=?',(host,)); return
-        if not c.execute('SELECT 1 FROM portfolio_clients WHERE id=? AND archived=0',(client_id,)).fetchone(): raise ValueError('Cliente inexistente ou arquivado.')
-        c.execute('INSERT INTO portfolio_assignments VALUES (?,?) ON CONFLICT(host) DO UPDATE SET client_id=excluded.client_id',(host,client_id))
-
+    # Do not transfer a monitor during an in-flight HTTPS probe.
+    if not av.lock.acquire(blocking=False): raise ValueError('Aguarde o término da verificação HTTPS.')
+    try:
+        with av.connect(av.db) as c:
+            c.execute('BEGIN IMMEDIATE')
+            if not c.execute('SELECT 1 FROM availability_monitors WHERE host=?',(host,)).fetchone(): raise KeyError('Monitor não encontrado.')
+            if client_id is None: c.execute('DELETE FROM portfolio_assignments WHERE host=?',(host,)); return
+            if not c.execute('SELECT 1 FROM portfolio_clients WHERE id=? AND archived=0',(client_id,)).fetchone(): raise ValueError('Cliente inexistente ou arquivado.')
+            c.execute('INSERT INTO portfolio_assignments VALUES (?,?) ON CONFLICT(host) DO UPDATE SET client_id=excluded.client_id',(host,client_id))
+    finally: av.lock.release()
 
 def archive(av,cid):
     if type(cid) is not int or cid<1: raise ValueError('Cliente inválido.')

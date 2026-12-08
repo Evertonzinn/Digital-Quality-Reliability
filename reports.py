@@ -12,7 +12,7 @@ from accessibility import normalize_audit
 PHASE_LABELS = dict(zip(PHASES, ('DNS local', 'Conexão TCP', 'Negociação TLS', 'Cabeçalhos HTTP')))
 
 
-def report_data(availability, host, hours, now=None):
+def report_data(availability, host, hours, now=None, *, customer_username=None):
     host = hostname(host)
     if type(hours) is not int or hours not in WINDOWS:
         raise ValueError('Período inválido. Use 1h, 24h, 7d ou 30d.')
@@ -21,17 +21,29 @@ def report_data(availability, host, hours, now=None):
     lo, hi = start.isoformat(), end.isoformat()
     with availability.connect(availability.db) as c:
         c.execute('BEGIN')
+        from portal import brand, scopes
+        branding=brand(c) if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='portal_brand'").fetchone() else {'name':'Digital Quality & Reliability','color':'#17365D'}
+        scope=None
+        if customer_username is not None:
+            _,allowed=scopes(c,customer_username,host)
+            if not allowed: raise KeyError('Monitor não encontrado')
+            scope=allowed[0]
         monitor = c.execute('SELECT host,name,state FROM availability_monitors WHERE host=?', (host,)).fetchone()
         if not monitor:
             raise KeyError('Monitor não encontrado')
         rows = [dict(r) for r in c.execute('''SELECT r.id,r.created_at,r.status,r.http,r.duration_ms,r.source,t.evidence
             FROM availability_runs r LEFT JOIN availability_transport t ON r.id=t.run_id
             WHERE r.host=? AND r.created_at>=? AND r.created_at<=? ORDER BY r.created_at,r.id''', (host,lo,hi))]
-        incidents = [dict(r) for r in c.execute('''SELECT i.id,i.kind,i.severity,f.created_at first_at,a.created_at confirmed_at,z.created_at resolved_at
+        incidents = [dict(r) for r in c.execute('''SELECT i.id,i.kind,i.severity,i.first_run,f.created_at first_at,a.created_at confirmed_at,z.created_at resolved_at
             FROM https_incidents i JOIN availability_runs f ON f.id=i.first_run
             JOIN availability_runs a ON a.id=i.confirmed_run LEFT JOIN availability_runs z ON z.id=i.resolved_run
             WHERE i.host=? AND a.created_at<=? AND (z.created_at IS NULL OR z.created_at>=?) ORDER BY a.created_at DESC,i.id DESC''', (host,hi,lo))]
-        browser_row = c.execute('SELECT id,created_at,status,evidence FROM browser_runs WHERE host=? AND created_at>=? AND created_at<=? ORDER BY created_at DESC,id DESC LIMIT 1', (host,lo,hi)).fetchone()
+        if scope:
+            rows=[r for r in rows if r['id']>scope['after_run'] and r['created_at']>scope['since']]
+            incidents=[i for i in incidents if i['first_at']>scope['since'] and i['first_run']>scope['after_run']]
+            browser_row=c.execute('SELECT id,created_at,status,evidence FROM browser_runs WHERE host=? AND created_at>=? AND created_at<=? AND id>? AND created_at>? ORDER BY created_at DESC,id DESC LIMIT 1',(host,lo,hi,scope['after_browser'],scope['since'])).fetchone()
+        else:
+            browser_row = c.execute('SELECT id,created_at,status,evidence FROM browser_runs WHERE host=? AND created_at>=? AND created_at<=? ORDER BY created_at DESC,id DESC LIMIT 1', (host,lo,hi)).fetchone()
     audit = None
     if browser_row:
         try:
@@ -68,7 +80,7 @@ def report_data(availability, host, hours, now=None):
         buckets[idx].append(r)
     for i in incidents:
         if i['resolved_at'] and i['resolved_at']>hi: i['resolved_at']=None
-    return dict(monitor=dict(monitor), start=lo, end=hi, hours=hours, summary=summarize(rows),
+    return dict(monitor=dict(monitor), branding=branding, customer_since=scope['since'] if scope else None, start=lo, end=hi, hours=hours, summary=summarize(rows),
         buckets=[summarize(b) for b in buckets], phases={k:stats([r['timings'][k] for r in valid]) for k in PHASES},
         complete_count=len(valid), diagnosis=diagnosis(rows), tls=tls,
         tls_failure_after=bool(tls and latest_tls_attempt!=tls['run_id']),
@@ -82,7 +94,9 @@ def pdf_report(data):
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
     from reportlab.graphics.shapes import Drawing, Rect
-    navy, muted, line = map(colors.HexColor, ('#17365D','#526477','#D9E2EC'))
+    from portal import valid_brand, DEFAULT_BRAND
+    branding=valid_brand(**data.get('branding',DEFAULT_BRAND))
+    navy, muted, line = map(colors.HexColor, (branding['color'],'#526477','#D9E2EC'))
     styles=getSampleStyleSheet()
     styles.add(ParagraphStyle(name='DQRTitle',fontName='Helvetica-Bold',fontSize=24,leading=28,textColor=navy,spaceAfter=10))
     styles.add(ParagraphStyle(name='DQRBody',fontName='Helvetica',fontSize=9.5,leading=14,textColor=colors.HexColor('#243448'),spaceAfter=6,splitLongWords=1))
@@ -103,10 +117,11 @@ def pdf_report(data):
     def fmt(v,unit=''): return 'Não medido' if v is None else f'{v:g}{unit}'
     def stamp(v): return datetime.fromisoformat(v).strftime('%d/%m/%Y %H:%M:%S')+' UTC' if v else 'Não confirmado'
     m,s=data['monitor'],data['summary']
-    add('DQR  /  DIGITAL QUALITY & RELIABILITY','DQRSmall')
+    add(branding['name'],'DQRSmall')
     add('Relatório de confiabilidade digital','DQRTitle')
     add(m['name']+' | '+m['host'])
     add('Período: '+stamp(data['start'])+' a '+stamp(data['end']),'DQRSmall')
+    if data.get('customer_since'): add('Portal do cliente: somente observações posteriores à vinculação em '+stamp(data['customer_since'])+'.','DQRSmall')
     section('01  /  Resumo executivo')
     tbl(['Indicador','Resultado'], [('Sucesso observado',fmt(s['success_pct'],'%')),('Medições totais',str(s['total'])),('Sucessos / falhas / indefinidos',f"{s['ok']} / {s['failed']} / {s['unknown']}"),('Latência média / P95 (2xx)',fmt(s['mean_ms'],' ms')+' / '+fmt(s['p95_ms'],' ms')),('Incidentes HTTPS no período',str(data['incident_count']))],[245,250])
     add('A taxa de sucesso considera apenas medições conclusivas. Não é uptime temporal, SLA ou comprovação de disponibilidade global.','DQRSmall')
@@ -171,6 +186,6 @@ def pdf_report(data):
     out=BytesIO()
     def footer(canvas,doc):
         canvas.saveState(); canvas.setStrokeColor(line); canvas.line(50,43,545,43)
-        canvas.setFont('Helvetica',8);canvas.setFillColor(muted); canvas.drawString(50,29,'DQR  |  Relatório de observações HTTPS  |  v0.13'); canvas.drawRightString(545,29,f'Página {doc.page}'); canvas.restoreState()
-    SimpleDocTemplate(out,pagesize=A4,leftMargin=50,rightMargin=50,topMargin=46,bottomMargin=55,title='DQR - Relatório de confiabilidade digital',author='Digital Quality & Reliability').build(story,onFirstPage=footer,onLaterPages=footer)
+        canvas.setFont('Helvetica',8);canvas.setFillColor(muted); canvas.drawString(50,29,'Relatório de observações HTTPS  |  v0.18'); canvas.drawRightString(545,29,f'Página {doc.page}'); canvas.restoreState()
+    SimpleDocTemplate(out,pagesize=A4,leftMargin=50,rightMargin=50,topMargin=46,bottomMargin=55,title='Relatório de confiabilidade digital',author=branding['name']).build(story,onFirstPage=footer,onLaterPages=footer)
     return out.getvalue()

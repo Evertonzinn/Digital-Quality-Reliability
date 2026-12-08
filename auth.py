@@ -32,6 +32,14 @@ def initialize(c):
     c.execute('''CREATE TABLE IF NOT EXISTS auth_login_limit (
       slot INTEGER PRIMARY KEY, attempts INTEGER NOT NULL)''')
     c.execute('CREATE INDEX IF NOT EXISTS auth_sessions_user ON auth_sessions(username)')
+    # A portal account is permanently scoped; never convert it into an internal VIEWER.
+    c.execute("""CREATE TABLE IF NOT EXISTS portal_accounts (
+        username TEXT PRIMARY KEY REFERENCES auth_users(username),
+        client_id INTEGER NOT NULL REFERENCES portfolio_clients(id))""")
+    c.execute("""CREATE TRIGGER IF NOT EXISTS portal_account_no_delete BEFORE DELETE ON portal_accounts
+        BEGIN SELECT RAISE(ABORT,'Portal account scope is permanent'); END""")
+    c.execute("""CREATE TRIGGER IF NOT EXISTS portal_account_no_update BEFORE UPDATE ON portal_accounts
+        BEGIN SELECT RAISE(ABORT,'Portal account scope is permanent'); END""")
 
 
 def password_hash(password,salt):
@@ -73,7 +81,7 @@ class Auth:
         with self.connect(self.db) as c:
             c.execute('INSERT INTO auth_audit(created,actor,action,result) VALUES (?,?,?,?)',(int(time.time()),actor,action,result))
 
-    def create_user(self,username,password,role,secret=None):
+    def create_user(self,username,password,role,secret=None,*,client_id=None,actor="LOCAL_CLI"):
         if not isinstance(username,str) or not USERNAME.fullmatch(username): raise ValueError('Usuário: 3 a 40 caracteres minúsculos, números, ponto, hífen ou sublinhado.')
         if role not in ROLES or not valid_password(password): raise ValueError('Papel inválido ou senha fora do intervalo de 12 a 128 caracteres.')
         salt=secrets.token_bytes(16); verifier=password_hash(password,salt)
@@ -85,8 +93,13 @@ class Auth:
             if secret is not None:
                 if not isinstance(secret,str) or not re.fullmatch('[A-Z2-7]{32}',secret): raise ValueError('Segredo MFA inválido.')
                 encrypted=seal(self.db,'auth:'+username,'totp',1,{'secret':secret},create=True)
+            if client_id is not None:
+                if role!='VIEWER' or type(client_id) is not int or client_id<1 or not c.execute('SELECT 1 FROM portfolio_clients WHERE id=? AND archived=0',(client_id,)).fetchone():
+                    raise ValueError('Cliente ativo e papel de consulta obrigatórios.')
             c.execute('INSERT INTO auth_users(username,role,salt,verifier,totp) VALUES (?,?,?,?,?)',(username,role,salt,verifier,encrypted))
-            c.execute('INSERT INTO auth_audit(created,actor,action,result) VALUES (?,?,?,?)',(int(time.time()),'LOCAL_CLI','CREATE_USER',201))
+            if client_id is not None:
+                c.execute('INSERT INTO portal_accounts(username,client_id) VALUES (?,?)',(username,client_id))
+            c.execute('INSERT INTO auth_audit(created,actor,action,result) VALUES (?,?,?,?)',(int(time.time()),actor,'CREATE_PORTAL_ACCOUNT' if client_id is not None else 'CREATE_USER',201))
 
     def reset_password(self,username,password):
         if not valid_password(password): raise ValueError('Senha de 12 a 128 caracteres obrigatória.')
@@ -133,11 +146,11 @@ class Auth:
         if not isinstance(token,str) or not TOKEN.fullmatch(token): return None
         now=int(time.time()) if now is None else now
         with self.connect(self.db) as c:
-            row=c.execute('''SELECT s.*,u.role,u.totp IS NOT NULL AS mfa FROM auth_sessions s JOIN auth_users u ON u.username=s.username WHERE digest=? AND u.active=1''',(digest(token),)).fetchone()
+            row=c.execute('''SELECT s.*,u.role,u.totp IS NOT NULL AS mfa,p.client_id FROM auth_sessions s JOIN auth_users u ON u.username=s.username LEFT JOIN portal_accounts p ON p.username=u.username WHERE digest=? AND u.active=1''',(digest(token),)).fetchone()
             if not row or row['created']>now or row['seen']>now or now-row['created']>=ABSOLUTE or now-row['seen']>=IDLE: return None
             # Background polling must not create a write on every request.
             if now-row['seen']>=60: c.execute('UPDATE auth_sessions SET seen=? WHERE digest=?',(now,row['digest']))
-            return {'username':row['username'],'role':row['role'],'csrf':row['csrf'],'mfa':bool(row['mfa'])}
+            return {'username':row['username'],'role':'VIEWER' if row['client_id'] is not None else row['role'],'csrf':row['csrf'],'mfa':bool(row['mfa']),'client_id':row['client_id']}
 
     def logout(self,token):
         if isinstance(token,str) and TOKEN.fullmatch(token):

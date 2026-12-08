@@ -4,12 +4,13 @@ import json
 import re
 import sqlite3
 from http.cookies import SimpleCookie, CookieError
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
+import portal
 from pathlib import Path
 from auth import can_post, TOKEN
 from tenancy import SLUG, DEFAULT
 
-AUDIT_ROUTES={'/api/auth/logout','/api/journeys','/api/conversion/checks','/api/conversion/checks/archive','/api/conversion/challenges','/api/conversion/receipt','/api/portfolio/clients','/api/portfolio/assign','/api/portfolio/archive','/api/browser/run','/api/availability/monitors','/api/availability/monitors/rename','/api/availability/monitors/state','/api/availability/monitors/schedule','/api/availability/notifications/integrations','/api/availability/notifications/preferences','/api/availability/notifications/test','/api/availability/incidents/ack','/api/availability/run'}
+AUDIT_ROUTES={'/api/portal/admin/brand','/api/portal/admin/accounts','/api/portal/admin/revoke','/api/auth/logout','/api/journeys','/api/conversion/checks','/api/conversion/checks/archive','/api/conversion/challenges','/api/conversion/receipt','/api/portfolio/clients','/api/portfolio/assign','/api/portfolio/archive','/api/browser/run','/api/availability/monitors','/api/availability/monitors/rename','/api/availability/monitors/state','/api/availability/monitors/schedule','/api/availability/notifications/integrations','/api/availability/notifications/preferences','/api/availability/notifications/test','/api/availability/incidents/ack','/api/availability/run'}
 
 
 def secured(handler):
@@ -87,6 +88,36 @@ def secured(handler):
             expected=self.headers.get('X-DQR-Organization')
             if expected is not None and expected!=session.get('organization'):
                 return self.reply(409,{'error':'Organização da aba mudou. Recarregue a página.'})
+            # Explicit deny-by-default boundary for customer accounts, including all
+            # legacy APIs, direct evidence URLs, and future operational routes.
+            if session.get('client_id') is not None:
+                try:
+                    if path in ('/','/portal.js'):
+                        root=Path(__file__).resolve().parent/'frontend'
+                        return self.reply(200,(root/('portal.html' if path=='/' else 'portal.js')).read_bytes(),'text/html; charset=utf-8' if path=='/' else 'text/javascript; charset=utf-8')
+                    if path=='/api/portal/dashboard' and not urlsplit(self.path).query:
+                        return self.reply(200,portal.dashboard(self.context.store.availability,session['username']))
+                    if path=='/api/portal/report.pdf':
+                        from reports import report_data,pdf_report
+                        q=parse_qs(urlsplit(self.path).query,keep_blank_values=True,max_num_fields=2)
+                        if set(q)!={'host','hours'} or any(len(v)!=1 for v in q.values()): raise ValueError('Informe host e período.')
+                        data=report_data(self.context.store.availability,q['host'][0],int(q['hours'][0]),customer_username=session['username'])
+                        self.context.auth.audit(session['username'],'READ_PORTAL_REPORT',200)
+                        return self.reply(200,pdf_report(data),'application/pdf',attachment='relatorio-confiabilidade.pdf')
+                except PermissionError: return self.reply(403,{'error':'Cliente não autorizado.'})
+                except KeyError: return self.reply(404,{'error':'Monitor não encontrado.'})
+                except ValueError as e: return self.reply(400,{'error':str(e)})
+                except ImportError: return self.reply(503,{'error':'Instale python3-reportlab.'})
+                except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência.'})
+                return self.reply(403,{'error':'Acesso restrito ao portal do cliente.'})
+            if path in ('/portal-admin','/portal-admin.js','/api/portal/admin'):
+                if session['role']!='ADMIN': return self.reply(403,{'error':'Acesso negado.'})
+                if urlsplit(self.path).query: return self.reply(400,{'error':'Parâmetros não permitidos.'})
+                if path=='/api/portal/admin':
+                    try: return self.reply(200,portal.administration(self.context.store.availability))
+                    except (sqlite3.Error,ValueError): return self.reply(500,{'error':'Falha de leitura.'})
+                root=Path(__file__).resolve().parent/'frontend'
+                return self.reply(200,(root/('portal-admin.html' if path=='/portal-admin' else 'portal-admin.js')).read_bytes(),'text/html; charset=utf-8' if path=='/portal-admin' else 'text/javascript; charset=utf-8')
             if self.tenant_mode() and re.fullmatch(r'/api/browser/[0-9]{1,9}/screenshot',path):
                 if urlsplit(self.path).query!='organization='+session['organization']:
                     return self.reply(409,{'error':'Organização da evidência divergente.'})
@@ -130,10 +161,31 @@ def secured(handler):
                 return self.reply(409,{'error':'Organização da aba mudou. Recarregue a página.'})
             csrf=self.headers.get('X-DQR-CSRF','')
             if not re.fullmatch(r'[A-Za-z0-9_-]{43}',csrf) or not hmac.compare_digest(session['csrf'],csrf): return self.reply(403,{'error':'CSRF inválido.'})
+            if session.get('client_id') is not None and path!='/api/auth/logout': return self.reply(403,{'error':'Portal somente leitura.'})
             if not can_post(session['role'],path): return self.reply(403,{'error':'Permissão insuficiente.'})
             if path=='/api/auth/logout':
                 self.context.auth.logout(token)
                 self.session_cookie=f'{self.cookie_name()}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'
                 return self.reply(200,{'ok':True})
+            if path in ('/api/portal/admin/brand','/api/portal/admin/accounts','/api/portal/admin/revoke'):
+                if session['role']!='ADMIN': return self.reply(403,{'error':'Acesso negado.'})
+                if self.headers.get_content_type()!='application/json': return self.reply(415,{'error':'JSON obrigatório.'})
+                try:
+                    n=int(self.headers.get('Content-Length','0'))
+                    if not 0<n<=4096: raise ValueError('Corpo inválido.')
+                    data=json.loads(self.rfile.read(n))
+                    if not isinstance(data,dict): raise ValueError('Objeto obrigatório.')
+                    av=self.context.store.availability
+                    if path.endswith('/brand'):
+                        portal.save_brand(av,data.get('name'),data.get('color'))
+                    elif path.endswith('/accounts'):
+                        if type(data.get('client_id')) is not int or data['client_id']<1: raise ValueError('Cliente inválido.')
+                        self.context.auth.create_user(data.get('username'),data.get('password'),'VIEWER',client_id=data['client_id'],actor=session['username'])
+                        return self.reply(201,{'ok':True})
+                    else: portal.revoke(av,data.get('username'),session['username'])
+                    return self.reply(200,{'ok':True})
+                except (ValueError,TypeError,UnicodeError,OverflowError) as e: return self.reply(400,{'error':str(e)})
+                except KeyError: return self.reply(404,{'error':'Conta não encontrada.'})
+                except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência.'})
             return super().do_POST()
     return SecureHandler
