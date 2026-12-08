@@ -131,6 +131,26 @@ class MonitorTests(unittest.TestCase):
                 s=req('/api/availability')[1];self.assertEqual(s['monitors'][0]['name'],'ERP');self.assertEqual(s['monitors'][0]['state'],'ARCHIVED');self.assertEqual(len(s['runs']),1)
             finally:srv.shutdown();thread.join()
 
+    def test_fresh_start_has_no_data(self):
+        fresh = Path(self.tmp.name)/'fresh.sqlite3'
+        with subprocess.Popen([sys.executable,'-B',str(ROOT/'server.py'),'--port','0','--db',str(fresh)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True) as proc:
+            try:
+                self.assertTrue(select.select([proc.stdout],[],[],8)[0],'Servidor não iniciou')
+                base=proc.stdout.readline().strip().split('DQR laboratório: ',1)[1]
+                op=build_opener(ProxyHandler({}))
+                with op.open(base+'/api/state',timeout=5) as res:
+                    data=json.load(res)
+                for key in ('journeys','runs','incidents'):
+                    self.assertEqual(data[key],[])
+                with op.open(base+'/api/availability',timeout=5) as res:
+                    availability=json.load(res)
+                for key in ('monitors','hosts','runs'):
+                    self.assertEqual(availability[key],[])
+                self.assertEqual(availability['latest'],{})
+            finally:
+                if proc.poll() is None: proc.send_signal(signal.SIGINT)
+                proc.communicate(timeout=8)
+
     def test_double_interrupt_shutdown(self):
         with subprocess.Popen([sys.executable,str(ROOT/'server.py'),'--port','0','--db',str(self.db)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True) as proc:
             try:

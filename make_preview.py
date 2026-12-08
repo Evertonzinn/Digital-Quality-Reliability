@@ -1,4 +1,4 @@
-"""Build a read-only HTML snapshot from actual synthetic HTTP runs."""
+"""Build a read-only HTML snapshot of a fresh empty workspace."""
 import json, tempfile, threading, re
 from pathlib import Path
 from server import Store, LabServer
@@ -8,11 +8,11 @@ def main():
     lab=LabServer(); thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
     try:
         with tempfile.TemporaryDirectory() as tmp:
-            store=Store(Path(tmp)/'preview.sqlite3',f'http://127.0.0.1:{lab.server_port}'); store.seed()
+            store=Store(Path(tmp)/'preview.sqlite3',f'http://127.0.0.1:{lab.server_port}')
             snapshot=store.snapshot()
             availability_snapshot=store.availability.snapshot()
     finally: lab.shutdown(); lab.server_close(); thread.join()
-    # Do not include arbitrary user-provided values; snapshot uses only our fixed synthetic fixtures.
+    # Do not include arbitrary user-provided values; snapshot is empty.
     data=json.dumps(snapshot,ensure_ascii=False).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
     availability_data=json.dumps(availability_snapshot,ensure_ascii=False).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
     js=(ROOT/'frontend/app.js').read_text(); css=(ROOT/'frontend/style.css').read_text(); html=(ROOT/'frontend/index.html').read_text()
@@ -20,6 +20,6 @@ def main():
     js=js[:start]+f"const offlineSnapshot={data};\nconst offlineAvailability={availability_data};\nasync function api(path,data){{if(path==='/api/state'&&data===undefined)return offlineSnapshot;if(path==='/api/availability'&&data===undefined)return offlineAvailability;throw Error('Prévia somente leitura. Execute server.py para realizar novos testes.')}}"+js[end:]
     js=js.replace("if(busy)document.querySelectorAll('[data-action]').forEach(b=>b.disabled=true)","document.querySelectorAll('[data-action]').forEach(b=>{if(['new','all','run','edit','ack','https-run','monitor-new','monitor-edit','monitor-pause','monitor-activate','monitor-archive'].includes(b.dataset.action)){b.disabled=true;b.title='Disponível no laboratório local'}})")
     html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script src="app.js"></script>','<script>'+js+'</script>')
-    html=html.replace('LOCAL · HTTPS','PRÉVIA · OFFLINE').replace('Ambiente local controlado','Prévia navegável · somente leitura').replace('Monitores HTTPS autorizados e jornadas de conversão sintéticas. Nenhum CRM real é acessado.','Resultados capturados do laboratório HTTP com dados fictícios. Para realizar novos testes, execute o projeto local.').replace('Operação local','Snapshot de demonstração')
+    html=html.replace('LOCAL · HTTPS','PRÉVIA · OFFLINE').replace('Ambiente local controlado','Prévia navegável · somente leitura').replace('Monitores HTTPS autorizados e jornadas de conversão sintéticas. Nenhum CRM real é acessado.','Workspace vazio. Para cadastrar monitores e realizar testes, execute o projeto local.').replace('Operação local','Prévia sem dados')
     target=ROOT/'index.html';target.write_text(html); print(f'Preview: {target.name}, {len(snapshot["runs"])} execuções registradas')
 if __name__=='__main__':main()

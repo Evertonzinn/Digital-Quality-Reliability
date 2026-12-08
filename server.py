@@ -157,7 +157,7 @@ def main():
     previous=signal.signal(signal.SIGINT,interrupt)
     try:
         lab=LabServer(); thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
-        store=Store(a.db,f'http://127.0.0.1:{lab.server_port}',a.allow_host); store.seed()
+        store=Store(a.db,f'http://127.0.0.1:{lab.server_port}',a.allow_host)
         with ThreadingHTTPServer(('127.0.0.1',a.port),Handler) as server:
             server.store=store; print(f'DQR laboratório: http://127.0.0.1:{server.server_port}',flush=True)
             server.serve_forever()

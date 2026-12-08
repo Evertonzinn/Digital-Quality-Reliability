@@ -1,10 +1,10 @@
-# DQR — Digital Quality & Reliability | Workspace 0.4
+# DQR — Digital Quality & Reliability | Workspace 0.4.1
 
-**Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
+**Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4.1 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
 
 ## Apresentação imediata
 
-Abra `index.html` diretamente no navegador. Não exige servidor nem conexão. É uma prévia de leitura com navegação, filtros, traces e exportação JSON. Os resultados foram capturados de execuções HTTP contra alvos sintéticos. Botões de mutação são desabilitados; a lista de monitores está vazia nessa prévia, que não realiza verificações externas.
+Abra `index.html` diretamente no navegador. Não exige servidor nem conexão. É uma prévia de leitura com navegação, filtros, traces e exportação JSON. A prévia começa vazia, sem jornadas, monitores, execuções ou incidentes. Botões de mutação são desabilitados; ela não realiza verificações externas.
 
 ## Demonstração interativa local (Debian)
 
@@ -14,17 +14,22 @@ Requisitos: Python 3.10+ com biblioteca padrão. Sem pip, npm, Docker, Maven ou 
 python3 server.py
 ```
 
-Abra **http://127.0.0.1:8095** no navegador do mesmo computador. Na primeira inicialização o sistema cria `data/dqr.sqlite3`, cinco jornadas fictícias e executa uma verificação HTTP real contra cada cenário do laboratório. O alvo HTTP sintético usa uma porta loopback aleatória e não é exposto à rede. Não configure proxy reverso, túnel ou acesso público. A demonstração não possui autenticação.
+Abra **http://127.0.0.1:8095** no navegador do mesmo computador. Na primeira inicialização o sistema cria apenas a estrutura vazia de `data/dqr.sqlite3`. Nenhum dado fictício é carregado e nenhuma verificação é executada automaticamente. Bancos existentes são preservados. O alvo HTTP sintético usa uma porta loopback aleatória e não é exposto à rede. Não configure proxy reverso, túnel ou acesso público. A demonstração não possui autenticação.
 
 Para usar outra porta local: `python3 server.py --port 8096`. Para dados descartáveis: `python3 server.py --db /tmp/dqr-demo.sqlite3` (escolha um caminho exclusivo). Para interromper, Ctrl+C. Nenhum projeto existente é modificado.
 
-## Roteiro para apresentar à agência
+## Começar do zero
 
-1. Abra Visão geral. Explique que os clientes são fictícios e as verificações são executadas em laboratório, por protocolo HTTP.
-2. Abra as evidências da jornada Norte Digital. O formulário retorna 200, mas o destino não confirma o identificador sintético.
-3. Abra Incidentes, reconheça a ocorrência. Na página Jornadas, configure Norte Digital para “Entrega correta” e execute novamente. O incidente se resolve automaticamente no laboratório. A alteração de cenário simula uma correção; não significa que a DQR corrige sites reais.
-4. Crie uma jornada, selecione “Entrega duplicada” e execute. Confira os dois recibos correlacionados e a classificação. Experimente “Destino indisponível”: resultado inconclusivo, nunca sucesso.
-5. Abra Relatório e exporte o JSON com os traces. Explique que um piloto real exigirá autorização, configuração e homologação do destino.
+Com o servidor parado, inicie com um arquivo SQLite novo e exclusivo:
+
+```bash
+mkdir -p data
+python3 -B server.py --db "data/dqr-clean-$(date +%Y%m%d-%H%M%S).sqlite3"
+```
+
+Isso mantém o banco anterior intacto. Use o mesmo caminho nas próximas inicializações. Para remover somente os caches Python do projeto, com o servidor parado: `find . -type d -name __pycache__ -prune -exec rm -rf {} +` e `find . -type f -name '*.pyc' -delete`. Use `python3 -B` para não gerar bytecode em disco. As respostas HTTP do painel usam `Cache-Control: no-store`.
+
+As fixtures sintéticas permanecem apenas no código de teste e laboratório, não no banco inicial ou na prévia. Jornadas de conversão continuam experimentais e podem ser criadas manualmente.
 
 ## Validação
 
@@ -35,7 +40,7 @@ node --check frontend/app.js
 node tests/test_monitor_ui.cjs
 ```
 
-A suíte inclui 20 testes de Python: protocolo sintético, limites do motor HTTPS, autorização, persistência, migração de registros legados, estados do monitor, limites, API e duplo Ctrl+C. O teste Node usa um DOM simulado para verificar renderização, escape, formulários, requisições e erros. Não substitui homologação visual em navegador. Os testes de rede externa usam simulações; os dois domínios Motora foram verificados na v0.3 no notebook do operador.
+A suíte inclui 21 testes de Python: protocolo sintético, limites do motor HTTPS, autorização, persistência, migração de registros legados, estados do monitor, limites, API e duplo Ctrl+C. O teste Node usa um DOM simulado para verificar renderização, escape, formulários, requisições e erros. Não substitui homologação visual em navegador. Os testes de rede externa usam simulações; os dois domínios Motora foram verificados na v0.3 no notebook do operador.
 
 ## Estrutura
 
@@ -44,7 +49,7 @@ A suíte inclui 20 testes de Python: protocolo sintético, limites do motor HTTP
 - `lab/`: destino sintético e teste de protocolo reaproveitados do laboratório 00.
 - `tests/`: testes de integração e persistência.
 - `make_preview.py`: regeneração da prévia offline a partir de um banco temporário; gera `index.html`.
-- `index.html`: prévia estática de leitura, gerada com resultados de laboratório.
+- `index.html`: prévia estática de leitura, sem dados.
 
 ## Monitores HTTPS — versão 0.4
 
