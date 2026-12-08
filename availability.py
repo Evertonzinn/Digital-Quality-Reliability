@@ -1,4 +1,5 @@
 """Opt-in HTTPS HEAD check. Public HTTPS root only; no redirects, credentials or response bodies."""
+import hashlib
 import http.client
 import ipaddress
 import json
@@ -28,7 +29,7 @@ def hostname(value):
     return value
 
 
-def public_ipv4(host):
+def public_ipv4(host, evidence=None):
     # IPv4 only in this increment; reject mixed public/private A records.
     records = socket.getaddrinfo(host + '.', 443, socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
     addresses = sorted({r[4][0] for r in records})
@@ -38,6 +39,10 @@ def public_ipv4(host):
         ip = ipaddress.IPv4Address(value)
         if not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_private:
             raise ValueError('Resolução para endereço IPv4 não público.')
+    if len(addresses) > 64:
+        raise ValueError('Conjunto de endereços excede o limite.')
+    if evidence is not None:
+        evidence['dns'] = addresses
     return addresses[0]
 
 
@@ -45,6 +50,7 @@ class PinnedHTTPS(http.client.HTTPSConnection):
     def __init__(self, host, address):
         super().__init__(host, port=443, timeout=4, context=ssl.create_default_context())
         self.address = address
+        self.tls_evidence = None
 
     def connect(self):
         # Numeric IPv4 socket; no second DNS lookup. TLS validates the original name.
@@ -53,20 +59,41 @@ class PinnedHTTPS(http.client.HTTPSConnection):
             raw.settimeout(self.timeout)
             raw.connect((self.address, 443))
             self.sock = self._context.wrap_socket(raw, server_hostname=self.host)
+            self.tls_evidence = certificate_evidence(self.sock)
         except BaseException:
             raw.close()
             raise
+
+
+def certificate_evidence(sock):
+    """Only metadata from a successful, hostname-validated TLS handshake."""
+    try:
+        cert = sock.getpeercert()
+        der = sock.getpeercert(binary_form=True)
+        if not isinstance(cert, dict) or not isinstance(der, bytes) or not der:
+            return None
+        issuer = ', '.join(f'{key}={value}' for group in cert.get('issuer', ()) for key, value in group)[:2048]
+        subject = ', '.join(f'{key}={value}' for group in cert.get('subject', ()) for key, value in group)[:2048]
+        def iso(key):
+            return datetime.fromtimestamp(ssl.cert_time_to_seconds(cert[key]), timezone.utc).isoformat(timespec='seconds')
+        return {'issuer': issuer, 'subject': subject, 'not_before': iso('notBefore'),
+                'not_after': iso('notAfter'), 'protocol': sock.version(),
+                'fingerprint': hashlib.sha256(der).hexdigest()}
+    except (KeyError, ValueError, TypeError, OverflowError, OSError):
+        # Missing metadata must not turn a successful TLS connection into a failure.
+        return None
 
 
 def probe(host):
     started = time.monotonic()
     address = code = None
     conn = None
+    evidence = {}
     try:
         host = hostname(host)
-        address = public_ipv4(host)
+        address = public_ipv4(host, evidence)
         conn = PinnedHTTPS(host, address)
-        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.5', 'Connection': 'close', 'Accept': '*/*'})
+        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.7', 'Connection': 'close', 'Accept': '*/*'})
         with conn.getresponse() as response:
             code = response.status
         if 200 <= code < 300:
@@ -77,6 +104,9 @@ def probe(host):
             state = 'HTTP_ERROR'
         else:
             state = 'INCONCLUSIVE'
+    except ssl.SSLCertVerificationError as exc:
+        state = 'TLS_ERROR'
+        evidence['tls_error'] = {'code': getattr(exc, 'verify_code', None), 'message': str(getattr(exc, 'verify_message', exc))[:512]}
     except ssl.SSLError:
         state = 'TLS_ERROR'
     except ValueError:
@@ -87,8 +117,11 @@ def probe(host):
         state = 'NETWORK_ERROR'
     finally:
         if conn is not None:
+            tls = getattr(conn, 'tls_evidence', None)
+            if isinstance(tls, dict):
+                evidence['tls'] = tls
             conn.close()
-    return {'status': state, 'http': code, 'ip': address, 'duration_ms': round((time.monotonic()-started)*1000)}
+    return {'status': state, 'http': code, 'ip': address, 'duration_ms': round((time.monotonic()-started)*1000), 'evidence': evidence}
 
 
 def bounded_probe(host):
@@ -158,6 +191,9 @@ class Availability:
                 host TEXT PRIMARY KEY REFERENCES availability_monitors(host),
                 interval_minutes INTEGER NOT NULL CHECK(interval_minutes IN (1,5,15,30,60)),
                 next_due INTEGER)''')
+            c.execute('''CREATE TABLE IF NOT EXISTS availability_transport (
+                run_id INTEGER PRIMARY KEY REFERENCES availability_runs(id),
+                evidence TEXT NOT NULL)''')
             for host in hosts:
                 # CLI is a compatibility import, not an override of an existing pause/archive.
                 if not c.execute('SELECT 1 FROM availability_monitors WHERE host=?', (host,)).fetchone():
@@ -277,9 +313,12 @@ class Availability:
                 raise ValueError('Aguarde 15 segundos entre verificações do mesmo domínio.')
             self.last[host] = time.monotonic()
             result = bounded_probe(host)
+            evidence = result.pop('evidence', None)
             result.update(host=host, created_at=timestamp(), source='SCHEDULED' if scheduled else 'MANUAL')
             with self.connect(self.db) as c:
                 result['id'] = c.execute('INSERT INTO availability_runs(host,created_at,status,http,ip,duration_ms,source) VALUES (?,?,?,?,?,?,?)', tuple(result[k] for k in ('host','created_at','status','http','ip','duration_ms','source'))).lastrowid
+                if evidence:
+                    c.execute('INSERT INTO availability_transport(run_id,evidence) VALUES (?,?)', (result['id'],json.dumps(evidence,ensure_ascii=False)))
                 c.execute('UPDATE availability_schedules SET next_due=?+interval_minutes*60 WHERE host=?', (int(time.time()),host))
             return result
         finally:
