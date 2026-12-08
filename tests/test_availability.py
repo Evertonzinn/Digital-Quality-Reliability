@@ -73,7 +73,10 @@ class AvailabilityTests(unittest.TestCase):
             with self.assertRaises(ValueError): self.store.availability.run('example.com')
             probe.assert_called_once_with('example.com')
         new=Store(self.db,'http://127.0.0.1:12345')
-        self.assertEqual(new.availability.snapshot()['hosts'],[])
+        self.assertEqual(new.availability.snapshot()['hosts'],['example.com'])
+        with patch('availability.bounded_probe') as probe:
+            with self.assertRaises(ValueError): new.availability.run('example.com')
+            probe.assert_not_called()
         self.assertEqual(new.availability.snapshot()['runs'],[r])
         self.assertEqual(new.snapshot()['runs'],[])
 

@@ -1,5 +1,5 @@
-"""DQR local showcase. Only a controlled synthetic loopback target is supported."""
-import argparse, json, sqlite3, threading, time, uuid, re
+"""DQR local showcase. Synthetic conversion lab and opt-in public HTTPS monitors."""
+import argparse, json, sqlite3, threading, time, uuid, re, signal
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -130,6 +130,11 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<=4096: raise ValueError('Corpo inválido')
             d=json.loads(self.rfile.read(n)); path=urlsplit(self.path).path; s=self.server.store
             if not isinstance(d,dict): raise ValueError('Objeto obrigatório')
+            if path=='/api/availability/monitors': return self.reply(201,{'host':s.availability.create(d.get('name'),d.get('url'),d.get('authorized'))})
+            if path=='/api/availability/monitors/rename':
+                s.availability.rename(d.get('host'),d.get('name')); return self.reply(200,{'ok':True})
+            if path=='/api/availability/monitors/state':
+                s.availability.set_state(d.get('host'),d.get('state'),d.get('authorized')); return self.reply(200,{'ok':True})
             if path=='/api/availability/run': return self.reply(200,{'result':s.availability.run(d.get('host'))})
             if path=='/api/journeys': return self.reply(201,{'id':s.create(d.get('name'),d.get('client'),d.get('mode'))})
             m=re.fullmatch(r'/api/journeys/(\d+)/(run|mode)',path)
@@ -143,13 +148,28 @@ class Handler(BaseHTTPRequestHandler):
         except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência'})
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8095); p.add_argument('--db',type=Path,default=ROOT/'data'/'dqr.sqlite3'); p.add_argument('--allow-host',action='append',default=[],help='Domínio público autorizado para HEAD HTTPS; repetível'); a=p.parse_args(); a.db.parent.mkdir(parents=True,exist_ok=True)
-    lab=LabServer(); thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
+    p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8095); p.add_argument('--db',type=Path,default=ROOT/'data'/'dqr.sqlite3'); p.add_argument('--allow-host',action='append',default=[],help='Importa novo monitor HTTPS autorizado; repetível, não reativa existentes'); a=p.parse_args(); a.db.parent.mkdir(parents=True,exist_ok=True)
+    lab=None; thread=None
+    def interrupt(signum, frame):
+        # Ignore subsequent Ctrl+C while the first interruption unwinds/cleans up.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        raise KeyboardInterrupt
+    previous=signal.signal(signal.SIGINT,interrupt)
     try:
+        lab=LabServer(); thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
         store=Store(a.db,f'http://127.0.0.1:{lab.server_port}',a.allow_host); store.seed()
         with ThreadingHTTPServer(('127.0.0.1',a.port),Handler) as server:
             server.store=store; print(f'DQR laboratório: http://127.0.0.1:{server.server_port}',flush=True)
-            try: server.serve_forever()
-            except KeyboardInterrupt: pass
-    finally: lab.shutdown(); lab.server_close(); thread.join()
+            server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        signal.signal(signal.SIGINT,signal.SIG_IGN)
+        try:
+            if lab is not None:
+                if thread is not None and thread.is_alive():
+                    lab.shutdown(); thread.join()
+                lab.server_close()
+        finally:
+            signal.signal(signal.SIGINT,previous)
 if __name__=='__main__': main()

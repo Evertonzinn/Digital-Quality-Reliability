@@ -1,10 +1,10 @@
-# DQR — Digital Quality & Reliability | Showcase 0.2
+# DQR — Digital Quality & Reliability | Workspace 0.4
 
-**Estado: demonstração funcional de laboratório, não produção.** Nome de trabalho: DQR. Esta entrega preserva o motor HTTP local e revisa a interface para um workspace operacional B2B: fila de incidentes, carteira com etapas de execução, navegação sóbria e busca em tempo real.
+**Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.4 oferece gerenciamento persistente de monitores HTTPS autorizados e preserva o laboratório sintético de conversão.
 
 ## Apresentação imediata
 
-Abra `index.html` diretamente no navegador. Não exige servidor nem conexão. É uma prévia de leitura com navegação, filtros, traces e exportação JSON. Os resultados foram capturados de execuções HTTP contra alvos sintéticos. Botões de mutação são desabilitados; não é uma demonstração de monitoramento ao vivo.
+Abra `index.html` diretamente no navegador. Não exige servidor nem conexão. É uma prévia de leitura com navegação, filtros, traces e exportação JSON. Os resultados foram capturados de execuções HTTP contra alvos sintéticos. Botões de mutação são desabilitados; a lista de monitores está vazia nessa prévia, que não realiza verificações externas.
 
 ## Demonstração interativa local (Debian)
 
@@ -32,9 +32,10 @@ Para usar outra porta local: `python3 server.py --port 8096`. Para dados descart
 python3 -m unittest discover -s tests -v
 # opcional: se Node já estiver instalado
 node --check frontend/app.js
+node tests/test_monitor_ui.cjs
 ```
 
-A suíte verifica os seis cenários HTTP, persistência, reconhecimento e resolução, deduplicação de incidentes ativos, semântica inconclusiva, seed idempotente e fronteiras HTTP/Host/Origin/tipo de conteúdo. Testes de interface visual e navegação automatizada não foram homologados; a captura offline excedeu o timeout do ambiente. Verifique manualmente todas as telas no seu navegador local.
+A suíte inclui 20 testes de Python: protocolo sintético, limites do motor HTTPS, autorização, persistência, migração de registros legados, estados do monitor, limites, API e duplo Ctrl+C. O teste Node usa um DOM simulado para verificar renderização, escape, formulários, requisições e erros. Não substitui homologação visual em navegador. Os testes de rede externa usam simulações; os dois domínios Motora foram verificados na v0.3 no notebook do operador.
 
 ## Estrutura
 
@@ -45,22 +46,37 @@ A suíte verifica os seis cenários HTTP, persistência, reconhecimento e resolu
 - `make_preview.py`: regeneração da prévia offline a partir de um banco temporário; gera `index.html`.
 - `index.html`: prévia estática de leitura, gerada com resultados de laboratório.
 
-## Limites e próxima fundação
+## Monitores HTTPS — versão 0.4
 
-Não há login, multi-tenancy, TLS/DNS real, scheduler, notificações reais, Playwright homologado, URLs externas, CRM real, billing ou deployment. Os registros são sintéticos. O sistema não recebe dados reais. A interface é uma primeira experiência de produto, não um SLA ou certificação. SQLite e Python foram escolhidos para demonstração de baixo atrito e reaproveitamento do laboratório; não são decisão definitiva da arquitetura SaaS. O plano de produção permanece Java 21 / Spring Boot / PostgreSQL / React / workers Playwright isolados. Antes de permitir alvos externos: threat model, verificação de propriedade, isolamento de rede, SSRF, DNS rebinding, limites, auditoria e autenticação. Não publicar o backend atual.
+1. Inicie com `python3 server.py` e abra **Disponibilidade**.
+2. Clique em **Novo monitor**, informe um nome e um domínio público ou URL HTTPS na raiz (ex.: `https://seu-dominio.com.br/`). Confirme que possui autorização. O cadastro não realiza nenhuma conexão externa.
+3. Clique em **Verificar** para executar uma requisição HEAD HTTPS. A última medição e o histórico serão atualizados.
+4. Use **Editar** para alterar o nome. A URL permanece imutável, evitando atribuir medições de um destino a outro; para trocar de domínio, arquive o anterior e cadastre o novo.
+5. **Pausar** impede novas verificações. **Arquivar** retira o monitor da lista operacional, mantendo o histórico e permitindo reativação. **Reativar** requer nova confirmação de autorização.
 
-## Rollback
+Os monitores são armazenados em SQLite. Não é necessário usar `--allow-host` após cadastrar pela interface. A migração aditiva cria `availability_monitors`; medições existentes em `availability_runs` são preservadas. Domínios encontrados apenas no histórico da v0.3 são importados como pausados, sem autorização registrada. Reative-os pela interface após conferir a autorização. O parâmetro legado `--allow-host` permanece disponível para cadastrar um domínio autorizado ainda inexistente; não reativa monitores previamente pausados ou arquivados.
 
-O projeto é independente. Pare o processo e remova a pasta extraída se não precisar dos registros. Para preservar resultados, copie o banco somente com o processo parado e guarde-o separadamente. Não há migrations ou alterações nos demais sistemas.
+### Restrições e segurança
 
-## Incremento 0.3 — Disponibilidade HTTPS autorizada
+- Apenas domínio DNS público ou URL `https://dominio/`, normalizado para minúsculas. Sem caminho específico, query, fragmento, porta, credencial, IP literal, nomes locais ou HTTP sem TLS.
+- O backend exige confirmação booleana de autorização para criação e reativação; a confirmação é declaração do operador local, **não** verificação criptográfica de propriedade.
+- Cada execução valida novamente os registros A, rejeita IPs não públicos e conecta ao IPv4 validado, sem nova resolução DNS para a conexão; TLS valida o hostname original.
+- HEAD na raiz, sem redirecionamento, proxy, corpo de resposta ou submissões externas. Limite de 10 segundos por probe; uma verificação por vez; intervalo mínimo de 15 segundos por domínio, inclusive após reinício com histórico persistido.
+- Limite de 20 monitores ativos, 100 cadastrados (inclusive arquivados) para novos cadastros e 10.000 medições. Histórico legado é preservado mesmo se exceder o limite de cadastro. A interface exibe as últimas 100 medições e a última de cada monitor.
+- Uma única instância local por banco. Sem autenticação, isolamento de tenants, comprovação de propriedade ou isolamento de egress próprio de produção. Não exponha o servidor à rede, proxy reverso ou túnel.
+- Um HTTP 2xx não comprova disponibilidade contínua, funcionamento da aplicação, CRM ou banco do destino. O monitoramento é manual; scheduler, alertas, gráficos históricos, expiração TLS, IPv6 e Playwright ficam para incrementos posteriores.
 
-A tela **Disponibilidade** realiza uma verificação manual `HEAD https://dominio/` de um domínio explicitamente autorizado pelo operador. Sem autorização, a lista permanece vazia. O laboratório de conversão continua independente.
+## Backup e rollback
+
+Com o servidor parado, antes de atualizar:
 
 ```bash
-python3 server.py --allow-host seu-dominio.com.br
+mkdir -p ~/backups
+cp -a data/dqr.sqlite3 ~/backups/dqr-v03-$(date +%Y%m%d-%H%M%S).sqlite3
 ```
 
-Substitua o domínio por um que você administra ou tem autorização para testar. Repita `--allow-host` para adicionar outros (até 20). A aplicação não aceita URL, porta, caminho, credenciais ou destino arbitrário pela interface. O motor valida os registros A, rejeita endereços não públicos e conecta ao IPv4 validado sem resolver novamente; TLS valida o hostname original. Não segue redirecionamentos nem usa proxies. Não lê corpo de resposta. Prazo máximo de 10 segundos por processo de verificação, uma execução concorrente, intervalo mínimo de 15 segundos por domínio. O histórico local é limitado a 10 mil resultados, últimos 100 exibidos. IPv6, agendamento, alertas e integração com incidentes não fazem parte desta etapa. As migrações SQLite são aditivas. Não exponha o servidor local à internet. A prévia HTML offline continua sendo a v0.2 e não executa verificações externas.
+Se a versão anterior for necessária, interrompa o servidor e faça checkout do commit `b2a7f148a0b6927e88dfabc3f3a424e87f199cd5` em modo detached (somente com o working tree limpo). Utilize uma **cópia** do backup da v0.3 via `--db`, em vez de apagar o banco atual; a v0.3 desconhece os estados de pausa e arquivamento. Não reautorize destinos indevidamente. A versão atual não modifica os demais sistemas. Para retornar à branch de desenvolvimento, `git switch feature/dqr-operational-workspace-v02`.
 
-A autorização de domínio é uma configuração administrativa local, não uma comprovação criptográfica de propriedade. Para produção será necessário isolamento de rede/egress, autenticação, quotas persistentes, verificação de propriedade e auditoria de segurança. Uma resposta HTTP 2xx não comprova disponibilidade de toda a aplicação.
+## Próximo incremento
+
+Agendamento automático, após homologação do gerenciamento de monitores. A arquitetura atual Python/SQLite é experimental; a stack de produção continua planejada como Java 21 / Spring Boot / PostgreSQL / React / workers isolados. Sem deploy nesta etapa.

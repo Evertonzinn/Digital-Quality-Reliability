@@ -1,4 +1,4 @@
-"""Opt-in HTTPS HEAD check. No redirects, user URLs, credentials or response bodies."""
+"""Opt-in HTTPS HEAD check. Public HTTPS root only; no redirects, credentials or response bodies."""
 import http.client
 import ipaddress
 import json
@@ -66,7 +66,7 @@ def probe(host):
         host = hostname(host)
         address = public_ipv4(host)
         conn = PinnedHTTPS(host, address)
-        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.3', 'Connection': 'close', 'Accept': '*/*'})
+        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.4', 'Connection': 'close', 'Accept': '*/*'})
         with conn.getresponse() as response:
             code = response.status
         if 200 <= code < 300:
@@ -107,12 +107,36 @@ def bounded_probe(host):
     return fallback
 
 
+def monitor_host(value):
+    # Accept a public DNS name or a root HTTPS URL; never an arbitrary request target.
+    if not isinstance(value, str) or len(value) > 262:
+        raise ValueError('Informe uma URL HTTPS na raiz do domínio.')
+    value = value.strip()
+    match = re.fullmatch(r'(?:https://)?([a-zA-Z0-9.-]+)\/?', value, re.IGNORECASE)
+    if not match:
+        raise ValueError('Use https://dominio.com.br, sem porta, caminho, query ou credenciais.')
+    return hostname(match[1])
+
+
+def monitor_name(value):
+    if not isinstance(value, str) or not 1 <= len(value.strip()) <= 80 or not value.strip().isprintable():
+        raise ValueError('Informe um nome válido de até 80 caracteres.')
+    return value.strip()
+
+
+def timestamp():
+    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+
+
 class Availability:
+    MAX_ACTIVE = 20
+    MAX_MONITORS = 100
+
     def __init__(self, db, connect, hosts=()):
         self.db, self.connect = db, connect
-        self.hosts = tuple(dict.fromkeys(hostname(h) for h in hosts))
-        if len(self.hosts) > 20:
-            raise ValueError('Limite de 20 domínios autorizados.')
+        hosts = tuple(dict.fromkeys(hostname(h) for h in hosts))
+        if len(hosts) > self.MAX_ACTIVE:
+            raise ValueError('Limite de 20 monitores ativos.')
         self.lock = threading.Lock()
         self.last = {}
         with connect(db) as c:
@@ -120,32 +144,97 @@ class Availability:
                 id INTEGER PRIMARY KEY, host TEXT NOT NULL, created_at TEXT NOT NULL,
                 status TEXT NOT NULL, http INTEGER, ip TEXT, duration_ms INTEGER NOT NULL)''')
             c.execute('CREATE INDEX IF NOT EXISTS availability_host_idx ON availability_runs(host,id DESC)')
+            c.execute('''CREATE TABLE IF NOT EXISTS availability_monitors (
+                host TEXT PRIMARY KEY, name TEXT NOT NULL,
+                state TEXT NOT NULL CHECK(state IN ('ACTIVE','PAUSED','ARCHIVED')),
+                authorized_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                CHECK(state != 'ACTIVE' OR authorized_at IS NOT NULL))''')
+            c.execute('BEGIN IMMEDIATE')
+            for host in hosts:
+                # CLI is a compatibility import, not an override of an existing pause/archive.
+                if not c.execute('SELECT 1 FROM availability_monitors WHERE host=?', (host,)).fetchone():
+                    self._check_capacity(c, new=True, activate=True)
+                    stamp = timestamp()
+                    c.execute('INSERT INTO availability_monitors VALUES (?,?,?,?,?,?)',
+                              (host, host[:80], 'ACTIVE', stamp, stamp, stamp))
+            # Historical runs from 0.3 are preserved, but never silently grant authority.
+            c.execute('''INSERT OR IGNORE INTO availability_monitors(host,name,state,authorized_at,created_at,updated_at)
+                         SELECT host,substr(host,1,80),'PAUSED',NULL,min(created_at),max(created_at)
+                         FROM availability_runs GROUP BY host''')
+
+    def _check_capacity(self, c, *, new=False, activate=False):
+        if new and c.execute('SELECT count(*) FROM availability_monitors').fetchone()[0] >= self.MAX_MONITORS:
+            raise ValueError('Limite de 100 monitores cadastrados, incluindo arquivados.')
+        if activate and c.execute("SELECT count(*) FROM availability_monitors WHERE state='ACTIVE'").fetchone()[0] >= self.MAX_ACTIVE:
+            raise ValueError('Limite de 20 monitores ativos. Pause outro monitor primeiro.')
 
     def snapshot(self):
         with self.connect(self.db) as c:
+            c.execute('BEGIN')
+            monitors = [dict(r) for r in c.execute("SELECT * FROM availability_monitors ORDER BY CASE state WHEN 'ACTIVE' THEN 0 WHEN 'PAUSED' THEN 1 ELSE 2 END, name COLLATE NOCASE, host")]
             rows = [dict(r) for r in c.execute('SELECT * FROM availability_runs ORDER BY id DESC LIMIT 100')]
-            latest = {}
-            for host in self.hosts:
-                row = c.execute('SELECT * FROM availability_runs WHERE host=? ORDER BY id DESC LIMIT 1', (host,)).fetchone()
-                if row is not None:
-                    latest[host] = dict(row)
-        return {'hosts': list(self.hosts), 'runs': rows, 'latest': latest}
+            latest = {r['host']: dict(r) for r in c.execute(
+                'SELECT r.* FROM availability_runs r JOIN (SELECT host,max(id) AS last_id FROM availability_runs GROUP BY host) latest ON r.id=latest.last_id')}
+            return {'monitors': monitors, 'hosts': [m['host'] for m in monitors if m['state']=='ACTIVE'], 'runs': rows, 'latest': latest}
+
+    def create(self, name, url, authorized):
+        host, name = monitor_host(url), monitor_name(name)
+        if authorized is not True:
+            raise ValueError('Confirme a autorização para monitorar este domínio.')
+        with self.lock, self.connect(self.db) as c:
+            c.execute('BEGIN IMMEDIATE')
+            if c.execute('SELECT 1 FROM availability_monitors WHERE host=?', (host,)).fetchone():
+                raise ValueError('Domínio já cadastrado. Edite ou reative o monitor existente.')
+            self._check_capacity(c, new=True, activate=True)
+            stamp = timestamp()
+            c.execute('INSERT INTO availability_monitors VALUES (?,?,?,?,?,?)', (host,name,'ACTIVE',stamp,stamp,stamp))
+        return host
+
+    def rename(self, host, name):
+        host, name = hostname(host), monitor_name(name)
+        with self.lock, self.connect(self.db) as c:
+            if not c.execute('UPDATE availability_monitors SET name=?,updated_at=? WHERE host=?', (name,timestamp(),host)).rowcount:
+                raise KeyError('Monitor não encontrado')
+
+    def set_state(self, host, state, authorized=False):
+        host = hostname(host)
+        if state not in ('ACTIVE','PAUSED','ARCHIVED'):
+            raise ValueError('Estado inválido.')
+        if state == 'ACTIVE' and authorized is not True:
+            raise ValueError('Confirme novamente a autorização para monitorar este domínio.')
+        with self.lock, self.connect(self.db) as c:
+            c.execute('BEGIN IMMEDIATE')
+            row = c.execute('SELECT state,authorized_at FROM availability_monitors WHERE host=?', (host,)).fetchone()
+            if not row:
+                raise KeyError('Monitor não encontrado')
+            if row['state'] == 'ARCHIVED' and state == 'PAUSED':
+                raise ValueError('Reative o monitor arquivado antes de pausá-lo.')
+            if row['state'] == state:
+                return
+            if state == 'ACTIVE':
+                self._check_capacity(c, activate=True)
+            stamp = timestamp()
+            c.execute('UPDATE availability_monitors SET state=?,authorized_at=?,updated_at=? WHERE host=?',
+                      (state, stamp if state=='ACTIVE' else row['authorized_at'], stamp, host))
 
     def run(self, host):
         host = hostname(host)
-        if host not in self.hosts:
-            raise ValueError('Domínio não autorizado na inicialização.')
         if not self.lock.acquire(blocking=False):
-            raise ValueError('Outra verificação HTTPS está em execução.')
+            raise ValueError('Outra operação de monitoramento está em execução.')
         try:
-            if time.monotonic()-self.last.get(host, float('-inf')) < 15:
-                raise ValueError('Aguarde 15 segundos entre verificações do mesmo domínio.')
             with self.connect(self.db) as c:
+                row = c.execute('SELECT state FROM availability_monitors WHERE host=?', (host,)).fetchone()
+                if not row or row['state'] != 'ACTIVE':
+                    raise ValueError('Monitor não autorizado ou inativo.')
                 if c.execute('SELECT COUNT(*) FROM availability_runs').fetchone()[0] >= 10000:
                     raise ValueError('Limite de 10.000 verificações atingido.')
+                prior = c.execute('SELECT created_at FROM availability_runs WHERE host=? ORDER BY id DESC LIMIT 1', (host,)).fetchone()
+            # Persist the interval across restarts, in addition to the monotonic process guard.
+            if time.monotonic()-self.last.get(host, float('-inf')) < 15 or (prior and (datetime.now(timezone.utc)-datetime.fromisoformat(prior['created_at'])).total_seconds() < 15):
+                raise ValueError('Aguarde 15 segundos entre verificações do mesmo domínio.')
             self.last[host] = time.monotonic()
             result = bounded_probe(host)
-            result.update(host=host, created_at=datetime.now(timezone.utc).isoformat(timespec='seconds'))
+            result.update(host=host, created_at=timestamp())
             with self.connect(self.db) as c:
                 result['id'] = c.execute('INSERT INTO availability_runs(host,created_at,status,http,ip,duration_ms) VALUES (?,?,?,?,?,?)', tuple(result[k] for k in ('host','created_at','status','http','ip','duration_ms'))).lastrowid
             return result
