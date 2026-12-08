@@ -158,6 +158,8 @@ class Handler(BaseHTTPRequestHandler):
                 s.availability.set_state(d.get('host'),d.get('state'),d.get('authorized')); return self.reply(200,{'ok':True})
             if path=='/api/availability/monitors/schedule':
                 s.availability.configure_schedule(d.get('host'),d.get('interval_minutes')); return self.reply(200,{'ok':True})
+            if path=='/api/availability/incidents/ack':
+                s.availability.acknowledge_incident(d.get('id')); return self.reply(200,{'ok':True})
             if path=='/api/availability/run': return self.reply(200,{'result':s.availability.run(d.get('host'))})
             if path=='/api/journeys': return self.reply(201,{'id':s.create(d.get('name'),d.get('client'),d.get('mode'))})
             m=re.fullmatch(r'/api/journeys/(\d+)/(run|mode)',path)
