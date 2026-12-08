@@ -6,6 +6,9 @@ import signal
 import sys
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
+# -I removes the script directory from sys.path; this is a fixed trusted image path.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from audit import scan_page
 
 
 def send(value):
@@ -16,6 +19,7 @@ def run(host):
     counters = dict(requests=0, blocked=0, failed=0, http_errors=0, js_errors=0)
     status, body_present, screenshot = None, False, None
     navigation = False
+    accessibility = None
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, chromium_sandbox=True, args=['--disable-background-networking', '--disable-quic'])
         try:
@@ -59,13 +63,15 @@ def run(host):
                     png = page.screenshot(timeout=5000, animations='disabled')
                     if len(png) <= 1_500_000:
                         screenshot = base64.b64encode(png).decode('ascii')
+                    if body_present:
+                        accessibility = scan_page(page)
             except Exception:
                 pass
             finally:
                 ctx.close()
         finally:
             browser.close()
-    send({'type':'result','http':status,'navigation':navigation,'body_present':body_present,'screenshot':screenshot,**counters})
+    send({'type':'result','http':status,'navigation':navigation,'body_present':body_present,'screenshot':screenshot,'accessibility':accessibility,**counters})
 
 
 if __name__ == '__main__':
