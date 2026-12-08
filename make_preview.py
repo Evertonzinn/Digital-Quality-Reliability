@@ -1,0 +1,23 @@
+"""Build a read-only HTML snapshot from actual synthetic HTTP runs."""
+import json, tempfile, threading, re
+from pathlib import Path
+from server import Store, LabServer
+ROOT=Path(__file__).resolve().parent
+
+def main():
+    lab=LabServer(); thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            store=Store(Path(tmp)/'preview.sqlite3',f'http://127.0.0.1:{lab.server_port}'); store.seed()
+            snapshot=store.snapshot()
+    finally: lab.shutdown(); lab.server_close(); thread.join()
+    # Do not include arbitrary user-provided values; snapshot uses only our fixed synthetic fixtures.
+    data=json.dumps(snapshot,ensure_ascii=False).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
+    js=(ROOT/'frontend/app.js').read_text(); css=(ROOT/'frontend/style.css').read_text(); html=(ROOT/'frontend/index.html').read_text()
+    start=js.index('async function api('); end=js.index('\nasync function refresh',start)
+    js=js[:start]+f"const offlineSnapshot={data};\nasync function api(path,data){{if(path==='/api/state'&&data===undefined)return offlineSnapshot;throw Error('Prévia somente leitura. Execute server.py para realizar novos testes.')}}"+js[end:]
+    js=js.replace("if(busy)document.querySelectorAll('[data-action]').forEach(b=>b.disabled=true)","document.querySelectorAll('[data-action]').forEach(b=>{if(['new','all','run','edit','ack'].includes(b.dataset.action)){b.disabled=true;b.title='Disponível no laboratório local'}})")
+    html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script src="app.js"></script>','<script>'+js+'</script>')
+    html=html.replace('LAB · HTTP','PRÉVIA · OFFLINE').replace('Ambiente demonstrativo controlado','Prévia navegável · somente leitura').replace('Execuções HTTP reais contra destinos sintéticos locais. Nenhum cliente ou CRM real é acessado.','Resultados capturados do laboratório HTTP com dados fictícios. Para realizar novos testes, execute o projeto local.').replace('Laboratório isolado','Snapshot de demonstração')
+    target=ROOT/'index.html';target.write_text(html); print(f'Preview: {target.name}, {len(snapshot["runs"])} execuções registradas')
+if __name__=='__main__':main()
