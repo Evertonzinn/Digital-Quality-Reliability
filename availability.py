@@ -2,6 +2,7 @@
 import hashlib
 if __name__ != "__main__":
     import incident_engine
+    import notifications
 import http.client
 import ipaddress
 import json
@@ -95,7 +96,7 @@ def probe(host):
         host = hostname(host)
         address = public_ipv4(host, evidence)
         conn = PinnedHTTPS(host, address)
-        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.8', 'Connection': 'close', 'Accept': '*/*'})
+        conn.request('HEAD', '/', headers={'User-Agent': 'DQR-Availability/0.9', 'Connection': 'close', 'Accept': '*/*'})
         with conn.getresponse() as response:
             code = response.status
         if 200 <= code < 300:
@@ -197,6 +198,7 @@ class Availability:
                 run_id INTEGER PRIMARY KEY REFERENCES availability_runs(id),
                 evidence TEXT NOT NULL)''')
             incident_engine.initialize(c)
+            notifications.initialize(c)
             for host in hosts:
                 # CLI is a compatibility import, not an override of an existing pause/archive.
                 if not c.execute('SELECT 1 FROM availability_monitors WHERE host=?', (host,)).fetchone():
@@ -229,7 +231,7 @@ class Availability:
                 due = schedule['next_due'] if schedule and m['state']=='ACTIVE' else None
                 m['next_run_at'] = datetime.fromtimestamp(due, timezone.utc).isoformat(timespec='seconds') if due is not None else None
             return {'monitors': monitors, 'hosts': [m['host'] for m in monitors if m['state']=='ACTIVE'], 'runs': rows, 'latest': latest,
-                    'run_count': c.execute('SELECT count(*) FROM availability_runs').fetchone()[0], 'run_limit': self.MAX_RUNS, 'https_incidents': incident_engine.snapshot(c)}
+                    'run_count': c.execute('SELECT count(*) FROM availability_runs').fetchone()[0], 'run_limit': self.MAX_RUNS, 'https_incidents': incident_engine.snapshot(c), 'notifications': notifications.snapshot(c)}
 
     def create(self, name, url, authorized):
         host, name = monitor_host(url), monitor_name(name)
@@ -271,6 +273,8 @@ class Availability:
             c.execute('UPDATE availability_monitors SET state=?,authorized_at=?,updated_at=? WHERE host=?',
                       (state, stamp if state=='ACTIVE' else row['authorized_at'], stamp, host))
             incident_engine.reset(c, host)
+            if state != 'ACTIVE':
+                c.execute("UPDATE notification_outbox SET state='CANCELLED',reason='MONITOR_INACTIVE',finished=? WHERE host=? AND state='QUEUED'",(int(time.time()),host))
             c.execute("UPDATE availability_schedules SET next_due=CASE WHEN ?='ACTIVE' THEN ?+interval_minutes*60 ELSE NULL END WHERE host=?",
                       (state, int(time.time()), host))
 
