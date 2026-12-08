@@ -1,5 +1,5 @@
 """DQR local showcase. Synthetic conversion lab and opt-in public HTTPS monitors."""
-import argparse, json, sqlite3, threading, time, uuid, re, signal
+import argparse, json, sqlite3, threading, time, uuid, re, signal, os, fcntl, getpass
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +18,8 @@ from reports import report_data, pdf_report
 from browser_engine import BrowserEngine
 import conversion
 import portfolio
+from auth import Auth, ROLES, new_totp_secret, matching_step
+from secure_http import secured
 
 ROOT = Path(__file__).resolve().parent
 LABELS = {'healthy':'Entrega correta','silent_drop':'Descarte silencioso','wrong_id':'Identificador divergente','form_rejected':'Formulário rejeitado','destination_unavailable':'Destino indisponível','duplicate':'Entrega duplicada'}
@@ -229,8 +231,33 @@ class Handler(BaseHTTPRequestHandler):
         except KeyError as e: return self.reply(404,{'error':str(e)})
         except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência'})
 
+# Handler remains the internal transport used by existing protocol tests only.
+# The executable always uses this authenticated boundary.
+AuthenticatedHandler=secured(Handler)
+
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8095); p.add_argument('--db',type=Path,default=ROOT/'data'/'dqr.sqlite3'); p.add_argument('--allow-host',action='append',default=[],help='Importa novo monitor HTTPS autorizado; repetível, não reativa existentes'); a=p.parse_args(); a.db.parent.mkdir(parents=True,exist_ok=True)
+    p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8095); p.add_argument('--db',type=Path,default=ROOT/'data'/'dqr.sqlite3'); p.add_argument('--allow-host',action='append',default=[],help='Importa novo monitor HTTPS autorizado; repetível, não reativa existentes'); p.add_argument('--create-user',help='Cria usuário local; senha solicitada sem eco'); p.add_argument('--reset-password',help='Redefine senha e revoga sessões'); p.add_argument('--role',choices=ROLES,default='ADMIN'); p.add_argument('--mfa',action='store_true',help='Exige TOTP para novo usuário'); a=p.parse_args()
+    if a.create_user and a.reset_password: p.error('Selecione apenas uma operação de identidade.')
+    if a.mfa and not a.create_user: p.error('--mfa exige --create-user.')
+    os.umask(0o077)
+    a.db=a.db.resolve(); a.db.parent.mkdir(parents=True,exist_ok=True)
+    auth=Auth(a.db,connect); os.chmod(a.db,0o600)
+    if a.create_user or a.reset_password:
+        try:
+            password=getpass.getpass('Senha (12 a 128 caracteres): ')
+            if password!=getpass.getpass('Confirme a senha: '): raise ValueError('Senhas diferentes.')
+            secret=None
+            if a.mfa:
+                secret=new_totp_secret(); print('Cadastre esta chave TOTP no autenticador (6 dígitos, 30 segundos): '+secret)
+                if matching_step(secret,getpass.getpass('Código do autenticador: '),int(time.time())) is None: raise ValueError('Código TOTP inválido.')
+            if a.create_user: auth.create_user(a.create_user,password,a.role,secret)
+            else: auth.reset_password(a.reset_password,password)
+            print('Operação de identidade concluída.'); return
+        except (ValueError,sqlite3.Error) as e: p.exit(1,str(e)+'\n')
+    # Prevent two DQR processes scheduling the same database. Lock releases on exit.
+    fd=os.open(str(a.db)+'.lock',os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try: fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError: os.close(fd); p.exit(1,'Banco já utilizado por outra instância DQR.\n')
     lab=None; thread=None; scheduler=None; notification_worker=None
     def interrupt(signum, frame):
         # Ignore subsequent Ctrl+C while the first interruption unwinds/cleans up.
@@ -240,8 +267,8 @@ def main():
     try:
         lab=LabServer(); thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
         store=Store(a.db,f'http://127.0.0.1:{lab.server_port}',a.allow_host)
-        with ThreadingHTTPServer(('127.0.0.1',a.port),Handler) as server:
-            server.store=store; scheduler=Scheduler(store.availability); scheduler.start(); notification_worker=NotificationWorker(store.availability); notification_worker.start(); print(f'DQR laboratório: http://127.0.0.1:{server.server_port}',flush=True)
+        with ThreadingHTTPServer(('127.0.0.1',a.port),AuthenticatedHandler) as server:
+            server.store=store; server.auth=auth; scheduler=Scheduler(store.availability); scheduler.start(); notification_worker=NotificationWorker(store.availability); notification_worker.start(); print(f'DQR laboratório: http://127.0.0.1:{server.server_port}',flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
         pass
@@ -257,5 +284,5 @@ def main():
                     lab.shutdown(); thread.join()
                 lab.server_close()
         finally:
-            signal.signal(signal.SIGINT,previous)
+            signal.signal(signal.SIGINT,previous); os.close(fd)
 if __name__=='__main__': main()

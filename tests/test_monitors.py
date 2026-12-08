@@ -138,12 +138,15 @@ class MonitorTests(unittest.TestCase):
                 self.assertTrue(select.select([proc.stdout],[],[],8)[0],'Servidor não iniciou')
                 base=proc.stdout.readline().strip().split('DQR laboratório: ',1)[1]
                 op=build_opener(ProxyHandler({}))
-                with op.open(base+'/api/state',timeout=5) as res:
-                    data=json.load(res)
+                with self.assertRaises(HTTPError) as denied: op.open(base+'/api/state',timeout=5)
+                self.assertEqual(denied.exception.code,401)
+                with op.open(base+'/',timeout=5) as res: self.assertIn(b'Acessar workspace',res.read())
+                # Storage remains empty; production HTTP access is now authenticated.
+                fresh_store=Store(fresh,'http://127.0.0.1:12345')
+                data=fresh_store.snapshot()
                 for key in ('journeys','runs','incidents'):
                     self.assertEqual(data[key],[])
-                with op.open(base+'/api/availability',timeout=5) as res:
-                    availability=json.load(res)
+                availability=fresh_store.availability.snapshot()
                 for key in ('monitors','hosts','runs'):
                     self.assertEqual(availability[key],[])
                 self.assertEqual(availability['latest'],{})

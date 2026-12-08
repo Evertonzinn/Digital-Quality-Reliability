@@ -1,6 +1,18 @@
-# DQR — Digital Quality & Reliability | Workspace 0.15
+# DQR — Digital Quality & Reliability | Workspace 0.16
 
-**Estado: versão local experimental, não produção.** Nome de trabalho: DQR. A versão 0.15 inclui monitores HTTPS, diagnóstico, alertas, relatórios, renderização experimental, verificações funcionais de leitura e carteira local de clientes. O laboratório sintético é separado das medições reais.
+**Estado: versão local experimental, não produção. A partir da v0.16 a API exige login.** Nome de trabalho: DQR. A versão 0.15 inclui monitores HTTPS, diagnóstico, alertas, relatórios, renderização experimental, verificações funcionais de leitura e carteira local de clientes. O laboratório sintético é separado das medições reais.
+
+## Acesso obrigatório a partir da v0.16
+
+Antes de iniciar o servidor pela primeira vez, crie uma conta de administração no banco existente:
+
+```bash
+python3 -B server.py --create-user admin --role ADMIN
+python3 -B server.py
+```
+
+A senha (12–128 caracteres) é solicitada sem eco. Nenhum usuário ou senha padrão é criado. Acesse http://127.0.0.1:8095 e autentique-se. Não apague o banco nem a chave de integrações. Use `--mfa` no comando de criação para ativar TOTP; cadastre a chave apresentada no aplicativo autenticador e confirme um código antes de criar a conta.
+
 
 ## Apresentação imediata
 
@@ -274,3 +286,37 @@ Limites: uma raiz HTTPS por teste, viewport desktop, renderização mediada sem 
 ### Preparação para retenção (0.17, manutenção offline)
 
 O limite global de 10.000 verificações permanece. `python3 -B retention.py --days 90` é somente diagnóstico. Para liberar registros antigos, **somente após encerrar o servidor**, revisar a contagem e guardar a chave `data/dqr.sqlite3.key` separadamente, use `python3 -B retention.py --days 90 --apply --backup /caminho/protegido/dqr-antes.sqlite3` com um caminho inexistente. O script faz backup consistente do SQLite, verifica integridade, mantém as últimas medições e as referências dos incidentes, streaks e notificações, e remove apenas medições HTTPS elegíveis e seus metadados de transporte. A operação é transacional; não executa VACUUM nem apaga outros históricos. Uma retenção executada reduz o histórico disponível para relatórios; o backup permanece para recuperação. Não há exclusão automática. Para restaurar, pare o servidor, preserve o banco corrente, restaure o backup e utilize a mesma chave de criptografia. Não publique o arquivo de backup ou a chave.
+
+## v0.16 — Fronteira de identidade e isolamento local
+
+- Sessões opacas com digest SHA-256 persistido, cookie HttpOnly/SameSite=Strict, 8h de duração absoluta e 30 min sem requisições autenticadas. O polling da interface conta como atividade. Sem cookie Secure porque o serviço permanece HTTP exclusivamente no loopback.
+- Senhas com scrypt, salt aleatório, limitação global persistente de 10 tentativas por janela de 5 min e resposta genérica para credenciais inválidas. O limite global é intencional para uma instância local, não um mecanismo adequado a um SaaS distribuído.
+- TOTP opcional no provisionamento, segredo protegido com a chave AES-GCM local e rejeição de reutilização do passo aceito. Não há recuperação MFA self-service. Guarde a chave do autenticador com segurança.
+- Papéis ADMIN (configuração e operação), OPERATOR (execução de verificações autorizadas, testes e reconhecimento de incidentes, desafios/recibos), VIEWER (consulta). Todos podem sair. Contas são provisionadas apenas pelo operador local, não pelo navegador.
+- Todas as mutações HTTP exigem sessão, origem local exata e token CSRF; `/api/conversion/receipt` também exige esses controles. Integrações de recibo anteriormente anônimas precisam se adaptar; não há receptor público. Exportações, screenshots e demais APIs operacionais exigem sessão. `/api/health` retorna somente UP sem dados do tenant.
+- Auditoria local de login, provisionamento, mutações e solicitações de evidência; consulta ADMIN em `/api/auth/audit` (últimas 100). Não é trilha inviolável nem transacional com a operação de negócio: se o registro falhar, confira o estado antes de repetir. Não registra corpos, segredos ou query strings.
+
+### Provisionar mais usuários / recuperar senha
+
+```bash
+python3 -B server.py --create-user operador --role OPERATOR
+python3 -B server.py --create-user consulta --role VIEWER
+python3 -B server.py --reset-password admin
+```
+
+A redefinição revoga sessões e preserva MFA. Para provisionar uma conta com MFA, acrescente `--mfa` ao comando `--create-user`. Não exponha o segredo TOTP ou a chave do banco.
+
+### Organização por instância (não SaaS multi-tenant)
+
+Cada organização pode utilizar um processo, porta, banco SQLite e arquivo `.key` próprios. Exemplo para homologação local, em terminais separados:
+
+```bash
+python3 -B server.py --db data/org-b.sqlite3 --create-user admin --role ADMIN --mfa
+python3 -B server.py --db data/org-b.sqlite3 --port 8096
+```
+
+O banco padrão permanece `data/dqr.sqlite3` e a porta 8095. Sessões não são compartilhadas. Um lock de arquivo evita dois processos deste executável agendando o mesmo banco. Isso não isola organizações contra um operador do SO com acesso a ambos os arquivos, não fornece controle de quotas global, nem habilita acesso pela internet. Não execute múltiplos workers intensivos no notebook sem medir recursos. Use instâncias separadas apenas em laboratório; a arquitetura definitiva exige PostgreSQL, identidade central, autorização por tenant, isolamento dos workers e testes adversariais independentes.
+
+### Backup e rollback
+
+Pare o processo, faça backup do banco e da chave `.key` (se existente) em locais protegidos, antes de atualizar. As tabelas `auth_*` são aditivas, não alteram as medições. Se precisar voltar à v0.15, restaure o backup anterior e o código anterior em ambiente exclusivamente local; aquela versão não protege a API com login. Nunca exponha a v0.15 ou v0.16 publicamente.
