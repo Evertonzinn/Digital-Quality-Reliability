@@ -1,0 +1,151 @@
+"""DQR local showcase. Only a controlled synthetic loopback target is supported."""
+import argparse, json, sqlite3, threading, time, uuid, re
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.request import build_opener, ProxyHandler, Request
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urlsplit
+from lab.lab import LabServer, MODES
+
+ROOT = Path(__file__).resolve().parent
+LABELS = {'healthy':'Entrega correta','silent_drop':'Descarte silencioso','wrong_id':'Identificador divergente','form_rejected':'Formulário rejeitado','destination_unavailable':'Destino indisponível','duplicate':'Entrega duplicada'}
+FAIL = {'DELIVERY_NOT_OBSERVED','SUBMISSION_REJECTED','DUPLICATE_DELIVERY'}
+
+def now(): return datetime.now(timezone.utc).isoformat(timespec='seconds')
+@contextmanager
+def connect(path):
+    c=sqlite3.connect(path,timeout=5); c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON')
+    try:
+        with c: yield c
+    finally: c.close()
+
+def trace_probe(base, mode):
+    if mode not in MODES: raise ValueError('Cenário inválido')
+    # base is created exclusively by our LabServer; never comes from the API.
+    u=urlsplit(base)
+    if u.scheme!='http' or u.hostname!='127.0.0.1' or not u.port: raise ValueError('Destino não permitido')
+    token='DQR-LAB-'+uuid.uuid4().hex; steps=[]; started=time.monotonic(); count=None
+    opener=build_opener(ProxyHandler({}))
+    def request(name,path,data=None):
+        t=time.monotonic(); req=Request(base+path,data=data)
+        try:
+            with opener.open(req,timeout=2) as r: code=r.status; body=r.read(65536)
+        except HTTPError as e: code=e.code; body=e.read(65536)
+        except (OSError,URLError): code=None; body=b''
+        steps.append({'name':name,'http':code,'ms':round((time.monotonic()-t)*1000),'state':'PASS' if code==200 else 'UNKNOWN' if code is None else 'FAIL'})
+        return code,body
+    code,body=request('Página e formulário','/?mode='+mode)
+    status='INCONCLUSIVE'
+    if code==200 and b'<form' in body:
+        code,body=request('Submissão HTTP','/submit?mode='+mode,urlencode({'test_id':token}).encode())
+        if code==422: status='SUBMISSION_REJECTED'
+        elif code==200 and b'Envio confirmado' in body:
+            code,body=request('Confirmação do destino','/receipts?'+urlencode({'mode':mode,'test_id':token}))
+            if code==200:
+                try:
+                    ids=json.loads(body)['ids']; count=ids.count(token)
+                    status='DELIVERED' if count==1 else 'DUPLICATE_DELIVERY' if count>1 else 'DELIVERY_NOT_OBSERVED'
+                    steps[-1]['state']='PASS' if count==1 else 'FAIL'; steps[-1]['detail']=f'{count} recibo(s) com o identificador exato'
+                except (ValueError,KeyError,AttributeError,TypeError): steps[-1]['state']='UNKNOWN'
+            else: steps[-1]['state']='UNKNOWN'
+        elif code==200: steps[-1]['state']='UNKNOWN'
+    elif code==200: steps[-1]['state']='UNKNOWN'
+    return {'id':str(uuid.uuid4()),'token':token,'status':status,'receipt_count':count,'steps':steps,'duration_ms':round((time.monotonic()-started)*1000),'created_at':now(),'mode':mode}
+
+class Store:
+    def __init__(self,path,base):
+        self.path=path; self.base=base; self.lock=threading.RLock()
+        with connect(path) as c:
+            c.executescript('''CREATE TABLE IF NOT EXISTS journeys(id INTEGER PRIMARY KEY, name TEXT NOT NULL, client TEXT NOT NULL, mode TEXT NOT NULL, created_at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY, journey_id INTEGER NOT NULL REFERENCES journeys(id), created_at TEXT NOT NULL, status TEXT NOT NULL, evidence TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS incidents(id INTEGER PRIMARY KEY, journey_id INTEGER NOT NULL REFERENCES journeys(id), first_run TEXT NOT NULL REFERENCES runs(id), last_run TEXT NOT NULL REFERENCES runs(id), status TEXT NOT NULL CHECK(status IN ('OPEN','ACK','RESOLVED')), kind TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+            CREATE UNIQUE INDEX IF NOT EXISTS one_active ON incidents(journey_id) WHERE status IN ('OPEN','ACK');''')
+    def seed(self):
+        with self.lock, connect(self.path) as c:
+            if c.execute('SELECT COUNT(*) FROM journeys').fetchone()[0]: return
+            for name,client,mode in [('Captação de orçamento','Studio Aurora','healthy'),('Contato comercial','Norte Digital','silent_drop'),('Solicitação de proposta','Atlas B2B','duplicate'),('Agendamento de demo','Vértice Labs','destination_unavailable'),('Formulário de campanha','Lumina','healthy')]:
+                c.execute('INSERT INTO journeys(name,client,mode,created_at) VALUES (?,?,?,?)',(name,client,mode,now()))
+        for j in self.snapshot()['journeys']: self.run(j['id'])
+    def snapshot(self):
+        with self.lock, connect(self.path) as c:
+            journeys=[dict(x) for x in c.execute('SELECT * FROM journeys ORDER BY id')]
+            runs=[dict(x) for x in c.execute('SELECT * FROM runs ORDER BY rowid DESC LIMIT 500')]
+            for r in runs: r.update(json.loads(r.pop('evidence')))
+            incidents=[dict(x) for x in c.execute('SELECT * FROM incidents ORDER BY id DESC')]
+            for j in journeys:
+                r=c.execute('SELECT evidence FROM runs WHERE journey_id=? ORDER BY rowid DESC LIMIT 1',(j['id'],)).fetchone(); j['latest']=json.loads(r[0]) if r else None
+            return {'journeys':journeys,'runs':runs,'incidents':incidents,'environment':'LAB_HTTP','modes':LABELS}
+    def create(self,name,client,mode):
+        if not isinstance(name,str) or not isinstance(client,str) or not 1<=len(name.strip())<=80 or not 1<=len(client.strip())<=80 or mode not in MODES: raise ValueError('Preencha nome, cliente e cenário válidos.')
+        with self.lock,connect(self.path) as c:
+            if c.execute('SELECT COUNT(*) FROM journeys').fetchone()[0]>=100: raise ValueError('Limite de 100 jornadas do laboratório.')
+            return c.execute('INSERT INTO journeys(name,client,mode,created_at) VALUES (?,?,?,?)',(name.strip(),client.strip(),mode,now())).lastrowid
+    def mode(self,jid,mode):
+        if mode not in MODES: raise ValueError('Cenário inválido')
+        with self.lock,connect(self.path) as c:
+            if not c.execute('UPDATE journeys SET mode=? WHERE id=?',(mode,jid)).rowcount: raise KeyError('Jornada não encontrada')
+    def run(self,jid):
+        with self.lock,connect(self.path) as c:
+            j=c.execute('SELECT * FROM journeys WHERE id=?',(jid,)).fetchone()
+            if not j: raise KeyError('Jornada não encontrada')
+            if c.execute('SELECT COUNT(*) FROM runs').fetchone()[0]>=10000: raise ValueError('Limite de execuções do laboratório atingido.')
+            r=trace_probe(self.base,j['mode']); r['journey_id']=jid
+            c.execute('INSERT INTO runs VALUES (?,?,?,?,?)',(r['id'],jid,r['created_at'],r['status'],json.dumps(r)))
+            active=c.execute("SELECT id FROM incidents WHERE journey_id=? AND status IN ('OPEN','ACK')",(jid,)).fetchone()
+            if r['status'] in FAIL or r['status']=='INCONCLUSIVE':
+                if active: c.execute('UPDATE incidents SET last_run=?,kind=?,updated_at=? WHERE id=?',(r['id'],r['status'],now(),active['id']))
+                else: c.execute('INSERT INTO incidents(journey_id,first_run,last_run,status,kind,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',(jid,r['id'],r['id'],'OPEN',r['status'],now(),now()))
+            elif r['status']=='DELIVERED' and active: c.execute("UPDATE incidents SET last_run=?,status='RESOLVED',updated_at=? WHERE id=?",(r['id'],now(),active['id']))
+            return r
+    def ack(self,iid):
+        with self.lock,connect(self.path) as c:
+            if not c.execute("UPDATE incidents SET status='ACK',updated_at=? WHERE id=? AND status='OPEN'",(now(),iid)).rowcount: raise ValueError('Incidente não está aberto.')
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args): pass
+    def valid_host(self): return self.headers.get('Host') in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}')
+    def reply(self,status,data,ctype='application/json; charset=utf-8'):
+        body=data if isinstance(data,bytes) else json.dumps(data,ensure_ascii=False).encode(); self.send_response(status); self.send_header('Content-Type',ctype); self.send_header('Content-Length',str(len(body))); self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff'); self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"); self.end_headers(); self.wfile.write(body)
+    def do_GET(self):
+        if not self.valid_host(): return self.reply(403,{'error':'Host não permitido'})
+        path=urlsplit(self.path).path
+        if path=='/api/state': return self.reply(200,self.server.store.snapshot())
+        if path=='/api/health': return self.reply(200,{'status':'UP','environment':'LAB_HTTP'})
+        files={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
+        if path in files:
+            f,t=files[path]; return self.reply(200,(ROOT/'frontend'/f).read_bytes(),t)
+        return self.reply(404,{'error':'Não encontrado'})
+    def do_POST(self):
+        if not self.valid_host(): return self.reply(403,{'error':'Host não permitido'})
+        origin=self.headers.get('Origin'); allowed={f'http://127.0.0.1:{self.server.server_port}',f'http://localhost:{self.server.server_port}'}
+        if origin and origin not in allowed: return self.reply(403,{'error':'Origem não permitida'})
+        if self.headers.get_content_type()!='application/json': return self.reply(415,{'error':'JSON obrigatório'})
+        try:
+            n=int(self.headers.get('Content-Length','0'))
+            if not 0<n<=4096: raise ValueError('Corpo inválido')
+            d=json.loads(self.rfile.read(n)); path=urlsplit(self.path).path; s=self.server.store
+            if not isinstance(d,dict): raise ValueError('Objeto obrigatório')
+            if path=='/api/journeys': return self.reply(201,{'id':s.create(d.get('name'),d.get('client'),d.get('mode'))})
+            m=re.fullmatch(r'/api/journeys/(\d+)/(run|mode)',path)
+            if m:
+                jid=int(m[1]); result=s.run(jid) if m[2]=='run' else s.mode(jid,d.get('mode')); return self.reply(200,{'result':result})
+            m=re.fullmatch(r'/api/incidents/(\d+)/ack',path)
+            if m: s.ack(int(m[1])); return self.reply(200,{'ok':True})
+            return self.reply(404,{'error':'Não encontrado'})
+        except (ValueError,TypeError,OverflowError) as e: return self.reply(400,{'error':str(e)})
+        except KeyError as e: return self.reply(404,{'error':str(e)})
+        except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência'})
+
+def main():
+    p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8095); p.add_argument('--db',type=Path,default=ROOT/'data'/'dqr.sqlite3'); a=p.parse_args(); a.db.parent.mkdir(parents=True,exist_ok=True)
+    lab=LabServer(); thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
+    try:
+        store=Store(a.db,f'http://127.0.0.1:{lab.server_port}'); store.seed()
+        with ThreadingHTTPServer(('127.0.0.1',a.port),Handler) as server:
+            server.store=store; print(f'DQR laboratório: http://127.0.0.1:{server.server_port}',flush=True)
+            try: server.serve_forever()
+            except KeyboardInterrupt: pass
+    finally: lab.shutdown(); lab.server_close(); thread.join()
+if __name__=='__main__': main()
