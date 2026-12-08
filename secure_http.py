@@ -90,6 +90,13 @@ def secured(handler):
             if self.tenant_mode() and re.fullmatch(r'/api/browser/[0-9]{1,9}/screenshot',path):
                 if urlsplit(self.path).query!='organization='+session['organization']:
                     return self.reply(409,{'error':'Organização da evidência divergente.'})
+            if path=='/api/maintenance':
+                if session['role']!='ADMIN': return self.reply(403,{'error':'Acesso negado.'})
+                if urlsplit(self.path).query: return self.reply(400,{'error':'Parâmetros não permitidos.'})
+                try:
+                    from maintenance import snapshot
+                    return self.reply(200,snapshot(self.context.store.path))
+                except (sqlite3.Error,OSError,ValueError): return self.reply(500,{'error':'Falha na leitura de armazenamento.'})
             if path=='/api/auth/audit':
                 if session['role']!='ADMIN': return self.reply(403,{'error':'Acesso negado.'})
                 return self.reply(200,{'items':self.context.auth.recent_audit()})

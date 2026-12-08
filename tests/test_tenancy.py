@@ -81,6 +81,13 @@ class TenancyTest(unittest.TestCase):
             self.assertIn(b'A secret monitor',call('/api/availability',cookie=ca)[1]);self.assertNotIn(b'B secret monitor',call('/api/availability',cookie=ca)[1])
             self.assertIn(b'B secret monitor',call('/api/availability',cookie=cb)[1]);self.assertNotIn(b'A secret monitor',call('/api/availability',cookie=cb)[1])
             self.assertEqual(call('/api/availability',cookie=cb,expected='local')[0],409)
+            self.assertEqual(call('/api/maintenance',cookie=cb,expected='local')[0],409)
+            self.assertEqual(call('/api/maintenance?org=local',cookie=cb)[0],400)
+            self.assertEqual(call('/api/maintenance')[0],401)
+            import maintenance
+            maintenance.set_policy(a.path,180)
+            self.assertEqual(json.loads(call('/api/maintenance',cookie=ca)[1])['days'],180)
+            self.assertEqual(json.loads(call('/api/maintenance',cookie=cb)[1])['days'],90)
             self.assertEqual(call('/api/availability/history?host=example.com&hours=24',cookie=cb)[0],404)
             self.assertEqual(call('/api/reports/https.pdf?host=example.com&hours=24',cookie=cb)[0],404)
             self.assertEqual(call('/api/browser/1/screenshot?organization=local',cookie=cb)[0],409)
