@@ -8,6 +8,7 @@ from urllib.request import build_opener, ProxyHandler, Request
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from lab.lab import LabServer, MODES
+from availability import Availability
 
 ROOT = Path(__file__).resolve().parent
 LABELS = {'healthy':'Entrega correta','silent_drop':'Descarte silencioso','wrong_id':'Identificador divergente','form_rejected':'Formulário rejeitado','destination_unavailable':'Destino indisponível','duplicate':'Entrega duplicada'}
@@ -55,7 +56,8 @@ def trace_probe(base, mode):
     return {'id':str(uuid.uuid4()),'token':token,'status':status,'receipt_count':count,'steps':steps,'duration_ms':round((time.monotonic()-started)*1000),'created_at':now(),'mode':mode}
 
 class Store:
-    def __init__(self,path,base):
+    def __init__(self,path,base,hosts=()):
+        self.availability=Availability(path,connect,hosts)
         self.path=path; self.base=base; self.lock=threading.RLock()
         with connect(path) as c:
             c.executescript('''CREATE TABLE IF NOT EXISTS journeys(id INTEGER PRIMARY KEY, name TEXT NOT NULL, client TEXT NOT NULL, mode TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -112,6 +114,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host(): return self.reply(403,{'error':'Host não permitido'})
         path=urlsplit(self.path).path
         if path=='/api/state': return self.reply(200,self.server.store.snapshot())
+        if path=='/api/availability': return self.reply(200,self.server.store.availability.snapshot())
         if path=='/api/health': return self.reply(200,{'status':'UP','environment':'LAB_HTTP'})
         files={'/':('index.html','text/html; charset=utf-8'),'/app.js':('app.js','text/javascript; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8')}
         if path in files:
@@ -127,6 +130,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<=4096: raise ValueError('Corpo inválido')
             d=json.loads(self.rfile.read(n)); path=urlsplit(self.path).path; s=self.server.store
             if not isinstance(d,dict): raise ValueError('Objeto obrigatório')
+            if path=='/api/availability/run': return self.reply(200,{'result':s.availability.run(d.get('host'))})
             if path=='/api/journeys': return self.reply(201,{'id':s.create(d.get('name'),d.get('client'),d.get('mode'))})
             m=re.fullmatch(r'/api/journeys/(\d+)/(run|mode)',path)
             if m:
@@ -139,10 +143,10 @@ class Handler(BaseHTTPRequestHandler):
         except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência'})
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8095); p.add_argument('--db',type=Path,default=ROOT/'data'/'dqr.sqlite3'); a=p.parse_args(); a.db.parent.mkdir(parents=True,exist_ok=True)
+    p=argparse.ArgumentParser(); p.add_argument('--port',type=int,default=8095); p.add_argument('--db',type=Path,default=ROOT/'data'/'dqr.sqlite3'); p.add_argument('--allow-host',action='append',default=[],help='Domínio público autorizado para HEAD HTTPS; repetível'); a=p.parse_args(); a.db.parent.mkdir(parents=True,exist_ok=True)
     lab=LabServer(); thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
     try:
-        store=Store(a.db,f'http://127.0.0.1:{lab.server_port}'); store.seed()
+        store=Store(a.db,f'http://127.0.0.1:{lab.server_port}',a.allow_host); store.seed()
         with ThreadingHTTPServer(('127.0.0.1',a.port),Handler) as server:
             server.store=store; print(f'DQR laboratório: http://127.0.0.1:{server.server_port}',flush=True)
             try: server.serve_forever()

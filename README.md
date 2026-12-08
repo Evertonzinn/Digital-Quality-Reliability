@@ -52,3 +52,15 @@ Não há login, multi-tenancy, TLS/DNS real, scheduler, notificações reais, Pl
 ## Rollback
 
 O projeto é independente. Pare o processo e remova a pasta extraída se não precisar dos registros. Para preservar resultados, copie o banco somente com o processo parado e guarde-o separadamente. Não há migrations ou alterações nos demais sistemas.
+
+## Incremento 0.3 — Disponibilidade HTTPS autorizada
+
+A tela **Disponibilidade** realiza uma verificação manual `HEAD https://dominio/` de um domínio explicitamente autorizado pelo operador. Sem autorização, a lista permanece vazia. O laboratório de conversão continua independente.
+
+```bash
+python3 server.py --allow-host seu-dominio.com.br
+```
+
+Substitua o domínio por um que você administra ou tem autorização para testar. Repita `--allow-host` para adicionar outros (até 20). A aplicação não aceita URL, porta, caminho, credenciais ou destino arbitrário pela interface. O motor valida os registros A, rejeita endereços não públicos e conecta ao IPv4 validado sem resolver novamente; TLS valida o hostname original. Não segue redirecionamentos nem usa proxies. Não lê corpo de resposta. Prazo máximo de 10 segundos por processo de verificação, uma execução concorrente, intervalo mínimo de 15 segundos por domínio. O histórico local é limitado a 10 mil resultados, últimos 100 exibidos. IPv6, agendamento, alertas e integração com incidentes não fazem parte desta etapa. As migrações SQLite são aditivas. Não exponha o servidor local à internet. A prévia HTML offline continua sendo a v0.2 e não executa verificações externas.
+
+A autorização de domínio é uma configuração administrativa local, não uma comprovação criptográfica de propriedade. Para produção será necessário isolamento de rede/egress, autenticação, quotas persistentes, verificação de propriedade e auditoria de segurança. Uma resposta HTTP 2xx não comprova disponibilidade de toda a aplicação.
