@@ -231,7 +231,7 @@ class Availability:
                 due = schedule['next_due'] if schedule and m['state']=='ACTIVE' else None
                 m['next_run_at'] = datetime.fromtimestamp(due, timezone.utc).isoformat(timespec='seconds') if due is not None else None
             return {'monitors': monitors, 'hosts': [m['host'] for m in monitors if m['state']=='ACTIVE'], 'runs': rows, 'latest': latest,
-                    'run_count': c.execute('SELECT count(*) FROM availability_runs').fetchone()[0], 'run_limit': self.MAX_RUNS, 'https_incidents': incident_engine.snapshot(c), 'notifications': notifications.snapshot(c)}
+                    'run_count': c.execute('SELECT count(*) FROM availability_runs').fetchone()[0], 'run_limit': self.MAX_RUNS, 'https_incidents': incident_engine.snapshot(c), 'notifications': notifications.snapshot(c,db=self.db)}
 
     def create(self, name, url, authorized):
         host, name = monitor_host(url), monitor_name(name)
