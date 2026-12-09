@@ -411,3 +411,7 @@ Validação: 129 testes Python e 16 contratos Node; prévia vazia renderizada em
 ## v0.21 — Infraestrutura de homologação
 
 Veja [infra/README.md](infra/README.md): Docker Compose local (sem Browser Engine ou workers automáticos), systemd opcional, readiness, logs de ciclo de vida e backup/restauração de organizações em pasta independente. `python3 -B tenant_server.py` continua compatível; `--no-background-workers` desliga a execução automática. A publicação pública permanece bloqueada. PostgreSQL, proxy TLS seguro, isolamento de workers e auditoria de produção ainda são pendentes.
+
+## v0.21.1 — Master Control Center
+
+Painel administrativo global independente em [`master/`](master/README.md). Inicialize a identidade Master com MFA usando `python3 -B -m master.server --create-owner master` e inicie com `python3 -B -m master.server` (http://localhost:8097). Mantenha o workspace em http://127.0.0.1:8095. Consultas agregadas funcionam simultaneamente; alterações de catálogo/contrato exigem workspace parado. A operação pública permanece bloqueada. Consulte o README do Master para backup, restrições e rollback.
