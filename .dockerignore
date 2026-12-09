@@ -1,0 +1,13 @@
+**
+!*.py
+!locales.json
+!frontend/
+!frontend/**
+!lab/
+!lab/lab.py
+!Dockerfile
+**/__pycache__
+**/*.pyc
+**/*.sqlite3*
+**/*.key
+**/.env*
