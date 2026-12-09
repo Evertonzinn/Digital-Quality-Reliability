@@ -28,7 +28,7 @@ def main():
     js=js.replace("if(busy)document.querySelectorAll('[data-action]').forEach(b=>b.disabled=true)","document.querySelectorAll('[data-action]').forEach(b=>{if(['integration-','conversion-','portfolio-'].some(p=>b.dataset.action.startsWith(p))||['new','all','run','edit','ack','https-run','monitor-new','monitor-edit','monitor-pause','monitor-activate','monitor-archive','monitor-schedule','https-ack','incidents-refresh','notification-config','notification-refresh','browser-run','browser-refresh'].includes(b.dataset.action)){b.disabled=true;b.title='Disponível no laboratório local'}})")
     js=js.replace('setTimeout(pollAvailability,10000);','')
     js='\n'.join(line for line in js.split('\n') if not line.startswith("if(typeof location!=='undefined'&&location.protocol"))
-    html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script src="app.js"></script>','<script>'+js+'</script>')
+    html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script src="/i18n.js"></script>','').replace('<script src="app.js"></script>','<script>'+js+'</script>')
     html=html.replace('LOCAL · HTTPS','PRÉVIA · OFFLINE').replace('Ambiente local controlado','Prévia navegável · somente leitura').replace('Monitores HTTPS autorizados, verificações de leitura e recibos de teste locais. Nenhum lead é enviado automaticamente.','Workspace vazio. Para cadastrar monitores e realizar testes, execute o projeto local.').replace('Operação local','Prévia sem dados')
     target=ROOT/'index.html';target.write_text(html); print(f'Preview: {target.name}, {len(snapshot["runs"])} execuções registradas')
 if __name__=='__main__':main()

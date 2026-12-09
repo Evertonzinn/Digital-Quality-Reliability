@@ -233,7 +233,11 @@ def claim(av, config, stamp, *, with_config=False):
                 evidence=c.execute('SELECT i.kind,i.severity,r.status,r.http,r.duration_ms,r.created_at FROM https_incidents i JOIN availability_runs r ON r.id=? WHERE i.id=?',(row['run_id'],row['incident_id'])).fetchone()
                 payload.update(dict(evidence)); payload['run_id']=row['run_id']
             job=(row['id'],attempt,channel,payload)
-            return (*job,conf) if with_config else job
+            if with_config:
+                from locale_config import get
+                conf={**conf,'_locale':get(c)}
+                return (*job,conf)
+            return job
     return None
 
 
@@ -248,9 +252,16 @@ def finish(av, job, outcome, stamp):
             c.execute('UPDATE notification_attempts SET finished=?,outcome=? WHERE job_id=? AND attempt=?',(stamp,outcome,iid,attempt))
 
 
-def message(payload):
-    event={'OPENED':'Incidente confirmado','RECOVERED':'Recuperação confirmada','TEST':'Teste de notificação'}[payload['event']]
-    return f"DQR — {event}\nMonitor: {payload['host']}\nEvento: {payload['event_id']}\n"+ (f"Incidente #{payload['incident_id']} · {payload['kind']}\nMedição: {payload['status']} · {payload['duration_ms']} ms\nData UTC: {payload['created_at']}\n" if payload['incident_id'] is not None else 'Teste solicitado pelo operador; não representa incidente.\n')+'Resultado observado por um monitor local, não garantia de disponibilidade global.'
+def event_title(event,locale='pt-BR'):
+    from locale_config import tr
+    return tr(locale,{'OPENED':'Incidente confirmado','RECOVERED':'Recuperação confirmada','TEST':'Teste de notificação'}[event])
+
+
+def message(payload,locale='pt-BR'):
+    from locale_config import tr
+    def t(key): return tr(locale,key)
+    event=event_title(payload['event'],locale)
+    return f"DQR — {event}\n{t('Monitor')}: {payload['host']}\n{t('Evento')}: {payload['event_id']}\n"+ (f"{t('Incidente')} #{payload['incident_id']} · {payload['kind']}\n{t('Medição')}: {payload['status']} · {payload['duration_ms']} ms\n{t('Data UTC')}: {payload['created_at']}\n" if payload['incident_id'] is not None else t('Teste solicitado pelo operador; não representa incidente.')+'\n')+t('Resultado observado por um monitor local, não garantia de disponibilidade global.')
 
 
 def deliver(channel, payload, conf):
@@ -263,7 +274,7 @@ def deliver(channel, payload, conf):
                 raw=socket.create_connection((ip,port),timeout)
                 try: return self.context.wrap_socket(raw,server_hostname=host)
                 except BaseException: raw.close(); raise
-        mail=EmailMessage(); mail['From']=conf['sender']; mail['To']=conf['recipient']; mail['Subject']='DQR — '+payload['event']; mail['Message-ID']='<'+payload['event_id']+'@dqr.local>'; mail.set_content(message(payload))
+        mail=EmailMessage(); mail['From']=conf['sender']; mail['To']=conf['recipient']; mail['Subject']='DQR — '+event_title(payload['event'],conf.get('_locale','pt-BR')); mail['Message-ID']='<'+payload['event_id']+'@dqr.local>'; mail.set_content(message(payload,conf.get('_locale','pt-BR')))
         class PinnedStartTLS(smtplib.SMTP):
             def _get_socket(self, host, port, timeout):
                 return socket.create_connection((ip,port),timeout)
@@ -284,7 +295,7 @@ def deliver(channel, payload, conf):
         finally:
             if client: client.close()
     if channel=='TELEGRAM':
-        host='api.telegram.org'; path='/bot'+conf['token']+'/sendMessage'; body=json.dumps({'chat_id':conf['chat'],'text':message(payload)},ensure_ascii=False).encode(); headers={}
+        host='api.telegram.org'; path='/bot'+conf['token']+'/sendMessage'; body=json.dumps({'chat_id':conf['chat'],'text':message(payload,conf.get('_locale','pt-BR'))},ensure_ascii=False).encode(); headers={}
     else:
         host=conf['host'];path=conf['path'];body=json.dumps(payload,sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()
         headers={'Idempotency-Key':payload['event_id'],'X-DQR-Signature':'sha256='+hmac.new(conf['secret'].encode(),body,hashlib.sha256).hexdigest()}

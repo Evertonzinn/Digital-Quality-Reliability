@@ -1,0 +1,1378 @@
+{
+  "Relatório de confiabilidade digital": {
+    "en-US": "Digital reliability report",
+    "de-DE": "Bericht zur digitalen Zuverlässigkeit"
+  },
+  "Não medido": {
+    "en-US": "Not measured",
+    "de-DE": "Nicht gemessen"
+  },
+  "Não confirmado": {
+    "en-US": "Not confirmed",
+    "de-DE": "Nicht bestätigt"
+  },
+  "Período: {start} a {end}": {
+    "en-US": "Period: {start} to {end}",
+    "de-DE": "Zeitraum: {start} bis {end}"
+  },
+  "Portal do cliente: somente observações posteriores à vinculação em {since}.": {
+    "en-US": "Customer portal: observations only after assignment on {since}.",
+    "de-DE": "Kundenportal: nur Beobachtungen nach der Zuordnung am {since}."
+  },
+  "01  /  Resumo executivo": {
+    "en-US": "01  /  Executive summary",
+    "de-DE": "01  /  Zusammenfassung"
+  },
+  "Indicador": {
+    "en-US": "Metric",
+    "de-DE": "Kennzahl"
+  },
+  "Resultado": {
+    "en-US": "Result",
+    "de-DE": "Ergebnis"
+  },
+  "Sucesso observado": {
+    "en-US": "Observed success rate",
+    "de-DE": "Beobachtete Erfolgsquote"
+  },
+  "Medições totais": {
+    "en-US": "Total observations",
+    "de-DE": "Messungen gesamt"
+  },
+  "Sucessos / falhas / indefinidos": {
+    "en-US": "Successes / failures / inconclusive",
+    "de-DE": "Erfolge / Fehler / unklar"
+  },
+  "Latência média / P95 (2xx)": {
+    "en-US": "Mean latency / P95 (2xx)",
+    "de-DE": "Mittlere Latenz / P95 (2xx)"
+  },
+  "Incidentes HTTPS no período": {
+    "en-US": "HTTPS incidents in period",
+    "de-DE": "HTTPS-Vorfälle im Zeitraum"
+  },
+  "A taxa de sucesso considera apenas medições conclusivas. Não é uptime temporal, SLA ou comprovação de disponibilidade global.": {
+    "en-US": "Success rate includes only conclusive observations. It is not time-based uptime, an SLA or proof of global availability.",
+    "de-DE": "Die Erfolgsquote berücksichtigt nur eindeutige Messungen. Sie ist weder zeitbasierte Verfügbarkeit noch SLA oder Nachweis globaler Verfügbarkeit."
+  },
+  "02  /  Cobertura observada": {
+    "en-US": "02  /  Observed coverage",
+    "de-DE": "02  /  Beobachtete Abdeckung"
+  },
+  "Verde: sucessos; vermelho: falha; amarelo: indefinido; cinza: sem medições. {missing} de {total} faixas sem dados. Faixas podem conter lacunas internas.": {
+    "en-US": "Green: success; red: failure; amber: inconclusive; gray: no observations. {missing} of {total} intervals have no data. Intervals may contain gaps.",
+    "de-DE": "Grün: Erfolg; rot: Fehler; gelb: unklar; grau: keine Messungen. {missing} von {total} Intervallen ohne Daten. Intervalle können Lücken enthalten."
+  },
+  "03  /  Performance HTTPS": {
+    "en-US": "03  /  HTTPS performance",
+    "de-DE": "03  /  HTTPS-Leistung"
+  },
+  "{count} medições 2xx com todas as fases disponíveis.": {
+    "en-US": "{count} 2xx observations with all phases available.",
+    "de-DE": "{count} 2xx-Messungen mit allen Phasen."
+  },
+  "Fase": {
+    "en-US": "Phase",
+    "de-DE": "Phase"
+  },
+  "Mediana": {
+    "en-US": "Median",
+    "de-DE": "Median"
+  },
+  "DNS local": {
+    "en-US": "Local DNS",
+    "de-DE": "Lokales DNS"
+  },
+  "Conexão TCP": {
+    "en-US": "TCP connection",
+    "de-DE": "TCP-Verbindung"
+  },
+  "Negociação TLS": {
+    "en-US": "TLS handshake",
+    "de-DE": "TLS-Handshake"
+  },
+  "Cabeçalhos HTTP": {
+    "en-US": "HTTP headers",
+    "de-DE": "HTTP-Header"
+  },
+  "Amostras insuficientes": {
+    "en-US": "Insufficient samples",
+    "de-DE": "Zu wenige Messungen"
+  },
+  "Sinal de degradação recorrente": {
+    "en-US": "Recurring degradation signal",
+    "de-DE": "Wiederholtes Verschlechterungssignal"
+  },
+  "Sem sinal recorrente pelos critérios atuais": {
+    "en-US": "No recurring signal under current criteria",
+    "de-DE": "Kein wiederholtes Signal nach aktuellen Kriterien"
+  },
+  "Diagnóstico: {state}. Baseline: {baseline}. Cabeçalhos completos não equivalem a TTFB exato.": {
+    "en-US": "Diagnosis: {state}. Baseline: {baseline}. Complete headers are not exact TTFB.",
+    "de-DE": "Diagnose: {state}. Referenzwert: {baseline}. Vollständige Header entsprechen nicht der exakten TTFB."
+  },
+  "04  /  Certificado TLS": {
+    "en-US": "04  /  TLS certificate",
+    "de-DE": "04  /  TLS-Zertifikat"
+  },
+  "Último certificado validado no período: {stamp} (medição #{id}).": {
+    "en-US": "Last certificate validated in period: {stamp} (observation #{id}).",
+    "de-DE": "Zuletzt im Zeitraum validiertes Zertifikat: {stamp} (Messung #{id})."
+  },
+  "Campo": {
+    "en-US": "Field",
+    "de-DE": "Feld"
+  },
+  "Evidência": {
+    "en-US": "Evidence",
+    "de-DE": "Nachweis"
+  },
+  "Emissor": {
+    "en-US": "Issuer",
+    "de-DE": "Aussteller"
+  },
+  "Protocolo": {
+    "en-US": "Protocol",
+    "de-DE": "Protokoll"
+  },
+  "Expiração": {
+    "en-US": "Expiration",
+    "de-DE": "Ablauf"
+  },
+  "Dias restantes na emissão": {
+    "en-US": "Days remaining at report time",
+    "de-DE": "Verbleibende Tage bei Berichterstellung"
+  },
+  "Classificação": {
+    "en-US": "Classification",
+    "de-DE": "Einstufung"
+  },
+  "Normal": {
+    "en-US": "Normal",
+    "de-DE": "Normal"
+  },
+  "Atenção": {
+    "en-US": "Warning",
+    "de-DE": "Warnung"
+  },
+  "Crítico": {
+    "en-US": "Critical",
+    "de-DE": "Kritisch"
+  },
+  "Expirado": {
+    "en-US": "Expired",
+    "de-DE": "Abgelaufen"
+  },
+  "Atenção: houve falha TLS posterior à última validação registrada.": {
+    "en-US": "Warning: a TLS failure occurred after the last recorded validation.",
+    "de-DE": "Warnung: Nach der letzten dokumentierten Validierung trat ein TLS-Fehler auf."
+  },
+  "Não é uma validação em tempo real; refere-se ao certificado observado pelo monitor.": {
+    "en-US": "Not a real-time validation; refers to the certificate observed by the monitor.",
+    "de-DE": "Keine Echtzeitvalidierung; bezieht sich auf das vom Monitor beobachtete Zertifikat."
+  },
+  "Sem certificado validado no período. Nenhuma conclusão sobre validade atual.": {
+    "en-US": "No validated certificate in period. No conclusion about current validity.",
+    "de-DE": "Kein validiertes Zertifikat im Zeitraum. Keine Aussage zur aktuellen Gültigkeit."
+  },
+  "05  /  Incidentes HTTPS": {
+    "en-US": "05  /  HTTPS incidents",
+    "de-DE": "05  /  HTTPS-Vorfälle"
+  },
+  "{count} ocorrência(s) confirmada(s) com interseção no período. Exibindo até 20 mais recentes.": {
+    "en-US": "{count} confirmed incident(s) overlapping the period. Up to 20 most recent shown.",
+    "de-DE": "{count} bestätigte Vorfälle mit Überschneidung im Zeitraum. Bis zu 20 jüngste angezeigt."
+  },
+  "ID / tipo": {
+    "en-US": "ID / type",
+    "de-DE": "ID / Typ"
+  },
+  "Confirmação (UTC)": {
+    "en-US": "Confirmation (UTC)",
+    "de-DE": "Bestätigung (UTC)"
+  },
+  "Recuperação confirmada (UTC)": {
+    "en-US": "Confirmed recovery (UTC)",
+    "de-DE": "Bestätigte Wiederherstellung (UTC)"
+  },
+  "Latência": {
+    "en-US": "Latency",
+    "de-DE": "Latenz"
+  },
+  "Alta": {
+    "en-US": "High",
+    "de-DE": "Hoch"
+  },
+  "Moderada": {
+    "en-US": "Moderate",
+    "de-DE": "Mittel"
+  },
+  "Nenhum incidente confirmado no período; ausência de incidente não comprova ausência de falhas.": {
+    "en-US": "No confirmed incidents in period; absence of incidents does not prove absence of failures.",
+    "de-DE": "Keine bestätigten Vorfälle im Zeitraum; dies beweist keine Fehlerfreiheit."
+  },
+  "06  /  Recomendações condicionais": {
+    "en-US": "06  /  Conditional recommendations",
+    "de-DE": "06  /  Bedingte Empfehlungen"
+  },
+  "Ampliar a cobertura de medições e manter o agente de monitoramento em execução.": {
+    "en-US": "Increase observation coverage and keep the monitoring agent running.",
+    "de-DE": "Messabdeckung erhöhen und Monitoring-Agent weiter betreiben."
+  },
+  "Investigar as falhas observadas e correlacionar horários com logs de rede, proxy e aplicação.": {
+    "en-US": "Investigate observed failures and correlate timestamps with network, proxy and application logs.",
+    "de-DE": "Beobachtete Fehler untersuchen und Zeitpunkte mit Netzwerk-, Proxy- und Anwendungsprotokollen abgleichen."
+  },
+  "Investigar a latência por fase e correlacionar com logs de CDN, proxy e aplicação; causa raiz não determinada.": {
+    "en-US": "Investigate latency by phase and correlate with CDN, proxy and application logs; root cause not established.",
+    "de-DE": "Latenz je Phase untersuchen und mit CDN-, Proxy- und Anwendungsprotokollen abgleichen; Ursache nicht ermittelt."
+  },
+  "Verificar o processo de renovação do certificado e confirmar a validade com nova medição.": {
+    "en-US": "Review certificate renewal and confirm validity with a new observation.",
+    "de-DE": "Zertifikatserneuerung prüfen und Gültigkeit durch eine neue Messung bestätigen."
+  },
+  "Investigar a falha TLS posterior à última validação.": {
+    "en-US": "Investigate the TLS failure after the last validation.",
+    "de-DE": "TLS-Fehler nach der letzten Validierung untersuchen."
+  },
+  "Coletar novas evidências TLS antes de avaliar expiração.": {
+    "en-US": "Collect new TLS evidence before assessing expiration.",
+    "de-DE": "Neue TLS-Nachweise vor Bewertung des Ablaufs erfassen."
+  },
+  "Manter monitoramento periódico; os dados não demonstram necessidade de ação específica pelos critérios atuais.": {
+    "en-US": "Continue periodic monitoring; current criteria do not indicate a specific action.",
+    "de-DE": "Regelmäßiges Monitoring fortsetzen; nach aktuellen Kriterien ist keine konkrete Maßnahme erkennbar."
+  },
+  "07  /  Evidências recentes": {
+    "en-US": "07  /  Recent evidence",
+    "de-DE": "07  /  Aktuelle Nachweise"
+  },
+  "Até 15 medições recentes do período, identificáveis no histórico da DQR.": {
+    "en-US": "Up to 15 recent observations from the period, identifiable in DQR history.",
+    "de-DE": "Bis zu 15 jüngste Messungen im Zeitraum, im DQR-Verlauf identifizierbar."
+  },
+  "ID / origem": {
+    "en-US": "ID / source",
+    "de-DE": "ID / Quelle"
+  },
+  "Data (UTC)": {
+    "en-US": "Date (UTC)",
+    "de-DE": "Datum (UTC)"
+  },
+  "Nenhuma medição registrada no período.": {
+    "en-US": "No observations recorded in period.",
+    "de-DE": "Keine Messungen im Zeitraum erfasst."
+  },
+  "08  /  Acessibilidade digital": {
+    "en-US": "08  /  Digital accessibility",
+    "de-DE": "08  /  Digitale Barrierefreiheit"
+  },
+  "Última renderização no período: #{id} · {stamp} · axe-core {version}.": {
+    "en-US": "Last render in period: #{id} · {stamp} · axe-core {version}.",
+    "de-DE": "Letzte Darstellung im Zeitraum: #{id} · {stamp} · axe-core {version}."
+  },
+  "Auditoria parcial: a página mediada possui limitações de renderização.": {
+    "en-US": "Partial audit: mediated page has rendering limitations.",
+    "de-DE": "Teilprüfung: Die vermittelte Seite hat Einschränkungen bei der Darstellung."
+  },
+  "Auditoria executada na página mediada; não comprova conformidade.": {
+    "en-US": "Audit performed on mediated page; does not establish compliance.",
+    "de-DE": "Prüfung auf vermittelter Seite; kein Konformitätsnachweis."
+  },
+  "Regras": {
+    "en-US": "Rules",
+    "de-DE": "Regeln"
+  },
+  "Com violações detectadas": {
+    "en-US": "With detected violations",
+    "de-DE": "Mit erkannten Verstößen"
+  },
+  "Exigem revisão manual": {
+    "en-US": "Require manual review",
+    "de-DE": "Manuelle Prüfung erforderlich"
+  },
+  "Aprovadas automaticamente": {
+    "en-US": "Automatically passed",
+    "de-DE": "Automatisch bestanden"
+  },
+  "Não aplicáveis": {
+    "en-US": "Not applicable",
+    "de-DE": "Nicht anwendbar"
+  },
+  "Alto": {
+    "en-US": "High",
+    "de-DE": "Hoch"
+  },
+  "Moderado": {
+    "en-US": "Moderate",
+    "de-DE": "Mittel"
+  },
+  "Baixo": {
+    "en-US": "Low",
+    "de-DE": "Niedrig"
+  },
+  "Indefinido": {
+    "en-US": "Inconclusive",
+    "de-DE": "Unklar"
+  },
+  "Até 10 regras com violações, priorizadas por impacto. Consulte os detalhes no painel.": {
+    "en-US": "Up to 10 rules with violations, prioritized by impact. See dashboard for details.",
+    "de-DE": "Bis zu 10 Regeln mit Verstößen, nach Auswirkung priorisiert. Details im Dashboard."
+  },
+  "Regra / recomendação (axe-core)": {
+    "en-US": "Rule / recommendation (axe-core)",
+    "de-DE": "Regel / Empfehlung (axe-core)"
+  },
+  "Impacto": {
+    "en-US": "Impact",
+    "de-DE": "Auswirkung"
+  },
+  "Elementos": {
+    "en-US": "Elements",
+    "de-DE": "Elemente"
+  },
+  "Revisar manualmente os achados em navegador convencional, inclusive contraste, navegação por teclado e tecnologias assistivas. Zero violações detectadas não comprova conformidade WCAG.": {
+    "en-US": "Manually review findings in a regular browser, including contrast, keyboard navigation and assistive technologies. Zero detected violations does not establish WCAG compliance.",
+    "de-DE": "Befunde manuell in einem normalen Browser prüfen, einschließlich Kontrast, Tastaturnavigation und assistiver Technologien. Null erkannte Verstöße belegen keine WCAG-Konformität."
+  },
+  "Sem auditoria de acessibilidade verificável na última renderização do período. Nenhuma conclusão de conformidade.": {
+    "en-US": "No verifiable accessibility audit in the last render of the period. No compliance conclusion.",
+    "de-DE": "Keine überprüfbare Barrierefreiheitsprüfung in der letzten Darstellung des Zeitraums. Keine Aussage zur Konformität."
+  },
+  "Metodologia e limites": {
+    "en-US": "Methodology and limitations",
+    "de-DE": "Methodik und Grenzen"
+  },
+  "Requisições HEAD na raiz HTTPS de um domínio autorizado, a partir de um único ponto de observação. As medições HEAD não avaliam renderização, conversão, acessibilidade, segurança ofensiva, TTFB exato ou Core Web Vitals. A seção de acessibilidade, quando disponível, usa uma renderização separada e mediada, sem recursos de terceiros. Os dados não constituem certificação, SLA ou laudo de causa raiz. Nenhum teste adicional foi disparado para gerar este relatório.": {
+    "en-US": "HEAD requests to the HTTPS root of an authorized domain from one observation point. HEAD measurements do not assess rendering, conversion, accessibility, offensive security, exact TTFB or Core Web Vitals. When available, accessibility uses a separate mediated render without third-party resources. Data is not certification, an SLA or a root-cause finding. No additional tests were triggered for this report.",
+    "de-DE": "HEAD-Anfragen an die HTTPS-Wurzel einer autorisierten Domain von einem Beobachtungspunkt. HEAD-Messungen bewerten weder Darstellung, Konversion, Barrierefreiheit, offensive Sicherheit, exakte TTFB noch Core Web Vitals. Die Barrierefreiheitsprüfung nutzt, sofern verfügbar, eine separate vermittelte Darstellung ohne Drittressourcen. Die Daten sind keine Zertifizierung, kein SLA und kein Ursachenbefund. Für diesen Bericht wurden keine zusätzlichen Tests ausgelöst."
+  },
+  "Relatório de observações HTTPS": {
+    "en-US": "HTTPS observation report",
+    "de-DE": "HTTPS-Beobachtungsbericht"
+  },
+  "Página {page}": {
+    "en-US": "Page {page}",
+    "de-DE": "Seite {page}"
+  },
+  "Incidente confirmado": {
+    "en-US": "Incident confirmed",
+    "de-DE": "Vorfall bestätigt"
+  },
+  "Recuperação confirmada": {
+    "en-US": "Recovery confirmed",
+    "de-DE": "Wiederherstellung bestätigt"
+  },
+  "Teste de notificação": {
+    "en-US": "Notification test",
+    "de-DE": "Benachrichtigungstest"
+  },
+  "Monitor": {
+    "en-US": "Monitor",
+    "de-DE": "Monitor"
+  },
+  "Evento": {
+    "en-US": "Event",
+    "de-DE": "Ereignis"
+  },
+  "Incidente": {
+    "en-US": "Incident",
+    "de-DE": "Vorfall"
+  },
+  "Medição": {
+    "en-US": "Observation",
+    "de-DE": "Messung"
+  },
+  "Data UTC": {
+    "en-US": "UTC date",
+    "de-DE": "UTC-Zeit"
+  },
+  "Teste solicitado pelo operador; não representa incidente.": {
+    "en-US": "Test requested by operator; not an incident.",
+    "de-DE": "Vom Betreiber angeforderter Test; kein Vorfall."
+  },
+  "Resultado observado por um monitor local, não garantia de disponibilidade global.": {
+    "en-US": "Result observed by a local monitor, not a guarantee of global availability.",
+    "de-DE": "Ergebnis eines lokalen Monitors, keine Garantie globaler Verfügbarkeit."
+  },
+  "Visão geral": {
+    "en-US": "Overview",
+    "de-DE": "Übersicht"
+  },
+  "Disponibilidade": {
+    "en-US": "Availability",
+    "de-DE": "Verfügbarkeit"
+  },
+  "Histórico HTTPS": {
+    "en-US": "HTTPS history",
+    "de-DE": "HTTPS-Verlauf"
+  },
+  "TLS e DNS": {
+    "en-US": "TLS and DNS",
+    "de-DE": "TLS und DNS"
+  },
+  "Performance": {
+    "en-US": "Performance",
+    "de-DE": "Leistung"
+  },
+  "Acessibilidade": {
+    "en-US": "Accessibility",
+    "de-DE": "Barrierefreiheit"
+  },
+  "Conversões": {
+    "en-US": "Conversions",
+    "de-DE": "Konversionen"
+  },
+  "Clientes": {
+    "en-US": "Customers",
+    "de-DE": "Kunden"
+  },
+  "Jornadas": {
+    "en-US": "Journeys",
+    "de-DE": "Abläufe"
+  },
+  "Execuções": {
+    "en-US": "Runs",
+    "de-DE": "Ausführungen"
+  },
+  "Incidentes": {
+    "en-US": "Incidents",
+    "de-DE": "Vorfälle"
+  },
+  "Notificações": {
+    "en-US": "Notifications",
+    "de-DE": "Benachrichtigungen"
+  },
+  "Relatório": {
+    "en-US": "Reports",
+    "de-DE": "Berichte"
+  },
+  "Armazenamento": {
+    "en-US": "Storage",
+    "de-DE": "Speicher"
+  },
+  "Operações": {
+    "en-US": "Operations",
+    "de-DE": "Betrieb"
+  },
+  "OPERAÇÃO": {
+    "en-US": "OPERATIONS",
+    "de-DE": "BETRIEB"
+  },
+  "Operação independente": {
+    "en-US": "Independent operation",
+    "de-DE": "Unabhängiger Betrieb"
+  },
+  "Operação local": {
+    "en-US": "Local operation",
+    "de-DE": "Lokaler Betrieb"
+  },
+  "Ambiente local": {
+    "en-US": "Local environment",
+    "de-DE": "Lokale Umgebung"
+  },
+  "Ambiente local controlado": {
+    "en-US": "Controlled local environment",
+    "de-DE": "Kontrollierte lokale Umgebung"
+  },
+  "Monitores HTTPS autorizados, verificações de leitura e recibos de teste locais. Nenhum lead é enviado automaticamente.": {
+    "en-US": "Authorized HTTPS monitors, read-only checks and local test receipts. No leads are sent automatically.",
+    "de-DE": "Autorisierte HTTPS-Monitore, Leseprüfungen und lokale Testbelege. Keine automatische Lead-Übermittlung."
+  },
+  "Ir para o conteúdo": {
+    "en-US": "Skip to content",
+    "de-DE": "Zum Inhalt springen"
+  },
+  "Navegação principal": {
+    "en-US": "Main navigation",
+    "de-DE": "Hauptnavigation"
+  },
+  "Versão 0.20 · Acesso local": {
+    "en-US": "Version 0.20 · Local access",
+    "de-DE": "Version 0.20 · Lokaler Zugriff"
+  },
+  "Portal do cliente": {
+    "en-US": "Customer portal",
+    "de-DE": "Kundenportal"
+  },
+  "Comercial": {
+    "en-US": "Billing",
+    "de-DE": "Verträge"
+  },
+  "Sair": {
+    "en-US": "Sign out",
+    "de-DE": "Abmelden"
+  },
+  "Fechar": {
+    "en-US": "Close",
+    "de-DE": "Schließen"
+  },
+  "Idioma da organização": {
+    "en-US": "Organization language",
+    "de-DE": "Organisationssprache"
+  },
+  "Salvar idioma": {
+    "en-US": "Save language",
+    "de-DE": "Sprache speichern"
+  },
+  "Confiabilidade digital": {
+    "en-US": "Digital reliability",
+    "de-DE": "Digitale Zuverlässigkeit"
+  },
+  "Seu painel": {
+    "en-US": "Your dashboard",
+    "de-DE": "Ihr Dashboard"
+  },
+  "Indicadores das últimas 24 horas dos monitores vinculados à sua empresa.": {
+    "en-US": "Last 24 hours of observations for monitors assigned to your company.",
+    "de-DE": "Messwerte der letzten 24 Stunden für Ihrem Unternehmen zugeordnete Monitore."
+  },
+  "Observações de um ponto de monitoramento": {
+    "en-US": "Observations from one monitoring location",
+    "de-DE": "Beobachtungen von einem Messpunkt"
+  },
+  "Não representam SLA, disponibilidade global ou certificação. Dados anteriores à vinculação não são compartilhados.": {
+    "en-US": "Not an SLA, global availability or certification. Data before assignment is not shared.",
+    "de-DE": "Kein SLA, keine globale Verfügbarkeit und keine Zertifizierung. Daten vor der Zuordnung werden nicht geteilt."
+  },
+  "Atualizar": {
+    "en-US": "Refresh",
+    "de-DE": "Aktualisieren"
+  },
+  "Carregando…": {
+    "en-US": "Loading…",
+    "de-DE": "Wird geladen…"
+  },
+  "Portal de confiabilidade digital · Acesso local": {
+    "en-US": "Digital reliability portal · Local access",
+    "de-DE": "Portal für digitale Zuverlässigkeit · Lokaler Zugriff"
+  },
+  "Resposta 2xx": {
+    "en-US": "2xx response",
+    "de-DE": "2xx-Antwort"
+  },
+  "Falha HTTP": {
+    "en-US": "HTTP failure",
+    "de-DE": "HTTP-Fehler"
+  },
+  "Falha TLS": {
+    "en-US": "TLS failure",
+    "de-DE": "TLS-Fehler"
+  },
+  "Erro de rede": {
+    "en-US": "Network error",
+    "de-DE": "Netzwerkfehler"
+  },
+  "Redirecionamento": {
+    "en-US": "Redirect",
+    "de-DE": "Weiterleitung"
+  },
+  "Bloqueado": {
+    "en-US": "Blocked",
+    "de-DE": "Blockiert"
+  },
+  "Inconclusivo": {
+    "en-US": "Inconclusive",
+    "de-DE": "Unklar"
+  },
+  "Ativo": {
+    "en-US": "Active",
+    "de-DE": "Aktiv"
+  },
+  "Pausado": {
+    "en-US": "Paused",
+    "de-DE": "Pausiert"
+  },
+  "Vinculado em": {
+    "en-US": "Assigned on",
+    "de-DE": "Zugeordnet am"
+  },
+  "Relatório PDF (24h)": {
+    "en-US": "PDF report (24h)",
+    "de-DE": "PDF-Bericht (24 Std.)"
+  },
+  "Amostras": {
+    "en-US": "Samples",
+    "de-DE": "Messungen"
+  },
+  "{ok} sucesso(s) · {failed} falha(s) · {unknown} indef.": {
+    "en-US": "{ok} success(es) · {failed} failure(s) · {unknown} inconclusive",
+    "de-DE": "{ok} Erfolge · {failed} Fehler · {unknown} unklar"
+  },
+  "Latência média": {
+    "en-US": "Mean latency",
+    "de-DE": "Mittlere Latenz"
+  },
+  "Latência P95": {
+    "en-US": "P95 latency",
+    "de-DE": "P95-Latenz"
+  },
+  "Última medição:": {
+    "en-US": "Last observation:",
+    "de-DE": "Letzte Messung:"
+  },
+  "Nenhuma medição compartilhada no período.": {
+    "en-US": "No shared observations in period.",
+    "de-DE": "Keine freigegebenen Messungen im Zeitraum."
+  },
+  "Incidentes confirmados no período (até 20)": {
+    "en-US": "Confirmed incidents in period (up to 20)",
+    "de-DE": "Bestätigte Vorfälle im Zeitraum (bis zu 20)"
+  },
+  "Tipo": {
+    "en-US": "Type",
+    "de-DE": "Typ"
+  },
+  "Severidade": {
+    "en-US": "Severity",
+    "de-DE": "Schweregrad"
+  },
+  "Confirmação": {
+    "en-US": "Confirmation",
+    "de-DE": "Bestätigung"
+  },
+  "Recuperação": {
+    "en-US": "Recovery",
+    "de-DE": "Wiederherstellung"
+  },
+  "Não confirmada": {
+    "en-US": "Not confirmed",
+    "de-DE": "Nicht bestätigt"
+  },
+  "Nenhum incidente confirmado no período observado.": {
+    "en-US": "No confirmed incidents in observed period.",
+    "de-DE": "Keine bestätigten Vorfälle im beobachteten Zeitraum."
+  },
+  "Nenhum monitor vinculado ao seu cliente.": {
+    "en-US": "No monitors assigned to your account.",
+    "de-DE": "Keine Ihrem Kundenkonto zugeordneten Monitore."
+  },
+  "Atualizando…": {
+    "en-US": "Refreshing…",
+    "de-DE": "Wird aktualisiert…"
+  },
+  "Atualizado.": {
+    "en-US": "Updated.",
+    "de-DE": "Aktualisiert."
+  },
+  "Dados indisponíveis.": {
+    "en-US": "Data unavailable.",
+    "de-DE": "Daten nicht verfügbar."
+  },
+  "Resposta não é PDF.": {
+    "en-US": "Response is not a PDF.",
+    "de-DE": "Antwort ist kein PDF."
+  },
+  "Sessão encerrada ou organização alterada.": {
+    "en-US": "Session ended or organization changed.",
+    "de-DE": "Sitzung beendet oder Organisation geändert."
+  },
+  "Falha na solicitação.": {
+    "en-US": "Request failed.",
+    "de-DE": "Anfrage fehlgeschlagen."
+  },
+  "DQR · Comercial": {
+    "en-US": "DQR · Billing",
+    "de-DE": "DQR · Verträge"
+  },
+  "Voltar ao workspace": {
+    "en-US": "Back to workspace",
+    "de-DE": "Zurück zum Arbeitsbereich"
+  },
+  "Contrato e consumo": {
+    "en-US": "Contract and usage",
+    "de-DE": "Vertrag und Nutzung"
+  },
+  "Fundação comercial local. Nenhuma cobrança ou pagamento processado.": {
+    "en-US": "Local commercial foundation. No charges or payments processed.",
+    "de-DE": "Lokale Vertragsverwaltung. Keine Abrechnung oder Zahlung verarbeitet."
+  },
+  "Alterações de contrato pelo operador Linux": {
+    "en-US": "Contract changes by Linux operator",
+    "de-DE": "Vertragsänderungen durch Linux-Betreiber"
+  },
+  "O administrador consulta seu contrato, mas não pode alterar preços, limites ou vigência. A quota contabiliza tentativas HTTPS iniciadas desde a atualização. MRR contratado não equivale a receita recebida.": {
+    "en-US": "Administrators can view their contract but cannot change prices, limits or term. Quota counts HTTPS attempts since the update. Contracted MRR is not cash received.",
+    "de-DE": "Administratoren können ihren Vertrag einsehen, aber Preise, Limits und Laufzeit nicht ändern. Die Quote zählt HTTPS-Versuche seit dem Update. Vertraglicher MRR ist kein Zahlungseingang."
+  },
+  "Comercial experimental · Sem gateway": {
+    "en-US": "Experimental billing · No gateway",
+    "de-DE": "Experimentelle Vertragsverwaltung · Kein Gateway"
+  },
+  "Sem vencimento": {
+    "en-US": "No expiry",
+    "de-DE": "Ohne Ablaufdatum"
+  },
+  "Local (legado)": {
+    "en-US": "Local (legacy)",
+    "de-DE": "Lokal (Altbestand)"
+  },
+  "Experimental": {
+    "en-US": "Trial",
+    "de-DE": "Testphase"
+  },
+  "Inadimplente": {
+    "en-US": "Past due",
+    "de-DE": "Überfällig"
+  },
+  "Cancelado": {
+    "en-US": "Cancelled",
+    "de-DE": "Gekündigt"
+  },
+  "Plano": {
+    "en-US": "Plan",
+    "de-DE": "Tarif"
+  },
+  "Estado": {
+    "en-US": "State",
+    "de-DE": "Status"
+  },
+  "Monitores ativos": {
+    "en-US": "Active monitors",
+    "de-DE": "Aktive Monitore"
+  },
+  "Tentativas HTTPS": {
+    "en-US": "HTTPS attempts",
+    "de-DE": "HTTPS-Versuche"
+  },
+  "Sem quota comercial": {
+    "en-US": "No commercial quota",
+    "de-DE": "Keine kommerzielle Quote"
+  },
+  "Contrato vigente": {
+    "en-US": "Current contract",
+    "de-DE": "Aktueller Vertrag"
+  },
+  "Mensalidade de referência": {
+    "en-US": "Reference monthly price",
+    "de-DE": "Monatlicher Referenzpreis"
+  },
+  "Vencimento exclusivo": {
+    "en-US": "Exclusive expiry date",
+    "de-DE": "Ablaufdatum (exklusiv)"
+  },
+  "MRR contratado": {
+    "en-US": "Contracted MRR",
+    "de-DE": "Vertraglicher MRR"
+  },
+  "ARR anualizado": {
+    "en-US": "Annualized ARR",
+    "de-DE": "Annualisierter ARR"
+  },
+  "Catálogo experimental": {
+    "en-US": "Experimental catalog",
+    "de-DE": "Experimenteller Katalog"
+  },
+  "Mensalidade": {
+    "en-US": "Monthly price",
+    "de-DE": "Monatspreis"
+  },
+  "Quota HTTPS mensal": {
+    "en-US": "Monthly HTTPS quota",
+    "de-DE": "Monatliche HTTPS-Quote"
+  },
+  "Histórico de contratos": {
+    "en-US": "Contract history",
+    "de-DE": "Vertragsverlauf"
+  },
+  "Revisão": {
+    "en-US": "Revision",
+    "de-DE": "Revision"
+  },
+  "Vencimento": {
+    "en-US": "Expiry",
+    "de-DE": "Ablauf"
+  },
+  "Sessão encerrada.": {
+    "en-US": "Session ended.",
+    "de-DE": "Sitzung beendet."
+  },
+  "Falha na consulta.": {
+    "en-US": "Query failed.",
+    "de-DE": "Abfrage fehlgeschlagen."
+  },
+  "Resumo das jornadas sintéticas. Monitores HTTPS reais ficam em Disponibilidade.": {
+    "en-US": "Synthetic journey summary. Real HTTPS monitors are under Availability.",
+    "de-DE": "Übersicht synthetischer Abläufe. Echte HTTPS-Monitore unter Verfügbarkeit."
+  },
+  "Crie jornadas sintéticas e configure o cenário de falha a reproduzir.": {
+    "en-US": "Create synthetic journeys and configure the failure scenario to reproduce.",
+    "de-DE": "Synthetische Abläufe und nachzustellende Fehlerszenarien konfigurieren."
+  },
+  "Histórico das verificações HTTP efetivamente executadas no laboratório.": {
+    "en-US": "History of HTTP checks actually executed in the lab.",
+    "de-DE": "Verlauf der tatsächlich im Labor ausgeführten HTTP-Prüfungen."
+  },
+  "Ocorrências reais de HTTPS e ocorrências do laboratório em seções independentes.": {
+    "en-US": "Real HTTPS and laboratory incidents in separate sections.",
+    "de-DE": "Echte HTTPS- und Laborvorfälle in getrennten Abschnitten."
+  },
+  "Relatórios técnicos": {
+    "en-US": "Technical reports",
+    "de-DE": "Technische Berichte"
+  },
+  "Exportação de evidências reais por monitor e período, sem executar novas verificações.": {
+    "en-US": "Export real evidence by monitor and period without new checks.",
+    "de-DE": "Echte Nachweise nach Monitor und Zeitraum ohne neue Prüfungen exportieren."
+  },
+  "Relatório do laboratório": {
+    "en-US": "Laboratory report",
+    "de-DE": "Laborbericht"
+  },
+  "Resultados exclusivamente sintéticos.": {
+    "en-US": "Exclusively synthetic results.",
+    "de-DE": "Ausschließlich synthetische Ergebnisse."
+  },
+  "Monitores HTTPS": {
+    "en-US": "HTTPS monitors",
+    "de-DE": "HTTPS-Monitore"
+  },
+  "Cadastre e gerencie destinos públicos autorizados. Verificações manuais e recorrentes enquanto o servidor local estiver ativo.": {
+    "en-US": "Register and manage authorized public destinations. Manual and recurring checks while the local server is running.",
+    "de-DE": "Autorisierte öffentliche Ziele verwalten. Manuelle und wiederkehrende Prüfungen bei laufendem lokalem Server."
+  },
+  "Indicadores baseados em medições reais, sem inferir disponibilidade nos períodos sem dados.": {
+    "en-US": "Metrics based on real observations, without inferring availability for periods without data.",
+    "de-DE": "Kennzahlen aus echten Messungen, ohne Verfügbarkeit für Zeiträume ohne Daten abzuleiten."
+  },
+  "Certificados validados e endereços IPv4 observados nas verificações HTTPS existentes.": {
+    "en-US": "Validated certificates and IPv4 addresses observed in existing HTTPS checks.",
+    "de-DE": "Validierte Zertifikate und IPv4-Adressen aus vorhandenen HTTPS-Prüfungen."
+  },
+  "Performance HTTPS": {
+    "en-US": "HTTPS performance",
+    "de-DE": "HTTPS-Leistung"
+  },
+  "Medições por fase da conexão HEAD. Não mede renderização, Core Web Vitals ou TTFB exato.": {
+    "en-US": "HEAD connection phase measurements. Does not measure rendering, Core Web Vitals or exact TTFB.",
+    "de-DE": "Messungen der HEAD-Verbindungsphasen. Keine Messung von Darstellung, Core Web Vitals oder exakter TTFB."
+  },
+  "Alertas de abertura e recuperação de incidentes HTTPS reais. Nenhum envio sem configuração e autorização explícita.": {
+    "en-US": "Alerts for confirmed HTTPS incidents and recoveries. No sending without explicit configuration and authorization.",
+    "de-DE": "Meldungen zu bestätigten HTTPS-Vorfällen und Wiederherstellungen. Kein Versand ohne ausdrückliche Konfiguration und Autorisierung."
+  },
+  "Renderização controlada de páginas públicas autorizadas. Recursos externos e métodos diferentes de GET são bloqueados.": {
+    "en-US": "Controlled rendering of authorized public pages. External resources and non-GET methods are blocked.",
+    "de-DE": "Kontrollierte Darstellung autorisierter öffentlicher Seiten. Externe Ressourcen und andere Methoden als GET werden blockiert."
+  },
+  "Auditoria automatizada WCAG A/AA na página renderizada pelo navegador isolado. Não é certificação de conformidade.": {
+    "en-US": "Automated WCAG A/AA audit of the page rendered by the isolated browser. Not compliance certification.",
+    "de-DE": "Automatisierte WCAG-A/AA-Prüfung der durch den isolierten Browser dargestellten Seite. Keine Konformitätszertifizierung."
+  },
+  "Conversões e jornadas reais": {
+    "en-US": "Conversions and real journeys",
+    "de-DE": "Konversionen und reale Abläufe"
+  },
+  "Verificações de leitura da página e recibos de testes autorizados. Nenhuma submissão automática.": {
+    "en-US": "Read-only page checks and authorized test receipts. No automatic submission.",
+    "de-DE": "Lesende Seitenprüfungen und autorisierte Testbelege. Keine automatische Übermittlung."
+  },
+  "Carteira de clientes": {
+    "en-US": "Customer portfolio",
+    "de-DE": "Kundenportfolio"
+  },
+  "Organização local de clientes e seus domínios. Não é isolamento entre contas.": {
+    "en-US": "Local organization of customers and their domains. Not account isolation.",
+    "de-DE": "Lokale Organisation von Kunden und Domains. Keine Kontentrennung."
+  },
+  "Diagnóstico da organização autenticada. Nenhuma exclusão automática.": {
+    "en-US": "Diagnostics for the authenticated organization. No automatic deletion.",
+    "de-DE": "Diagnose der authentifizierten Organisation. Keine automatische Löschung."
+  },
+  "Arquivar": {
+    "en-US": "Archive",
+    "de-DE": "Archivieren"
+  },
+  "Auditar": {
+    "en-US": "Audit",
+    "de-DE": "Prüfen"
+  },
+  "Configurar": {
+    "en-US": "Configure",
+    "de-DE": "Konfigurieren"
+  },
+  "Detalhes": {
+    "en-US": "Details",
+    "de-DE": "Details"
+  },
+  "Evidências": {
+    "en-US": "Evidence",
+    "de-DE": "Nachweise"
+  },
+  "Executar": {
+    "en-US": "Run",
+    "de-DE": "Ausführen"
+  },
+  "Executar todas": {
+    "en-US": "Run all",
+    "de-DE": "Alle ausführen"
+  },
+  "Exportar JSON": {
+    "en-US": "Export JSON",
+    "de-DE": "JSON exportieren"
+  },
+  "Nova jornada": {
+    "en-US": "New journey",
+    "de-DE": "Neuer Ablauf"
+  },
+  "Nova verificação": {
+    "en-US": "New check",
+    "de-DE": "Neue Prüfung"
+  },
+  "Novo cliente": {
+    "en-US": "New customer",
+    "de-DE": "Neuer Kunde"
+  },
+  "Novo desafio": {
+    "en-US": "New challenge",
+    "de-DE": "Neue Testanforderung"
+  },
+  "Novo monitor": {
+    "en-US": "New monitor",
+    "de-DE": "Neuer Monitor"
+  },
+  "Reconhecer": {
+    "en-US": "Acknowledge",
+    "de-DE": "Bestätigen"
+  },
+  "Reexecutar": {
+    "en-US": "Rerun",
+    "de-DE": "Erneut ausführen"
+  },
+  "Renderizar": {
+    "en-US": "Render",
+    "de-DE": "Darstellen"
+  },
+  "Verificar": {
+    "en-US": "Check",
+    "de-DE": "Prüfen"
+  },
+  "Vincular": {
+    "en-US": "Assign",
+    "de-DE": "Zuordnen"
+  },
+  "Aceitos": {
+    "en-US": "Accepted",
+    "de-DE": "Akzeptiert"
+  },
+  "Alterações registradas": {
+    "en-US": "Recorded changes",
+    "de-DE": "Erfasste Änderungen"
+  },
+  "Banco alocado": {
+    "en-US": "Allocated database",
+    "de-DE": "Belegter Datenbankspeicher"
+  },
+  "Entregas sintéticas": {
+    "en-US": "Synthetic deliveries",
+    "de-DE": "Synthetische Zustellungen"
+  },
+  "Escopo": {
+    "en-US": "Scope",
+    "de-DE": "Umfang"
+  },
+  "Espaço reutilizável": {
+    "en-US": "Reusable space",
+    "de-DE": "Wiederverwendbarer Speicher"
+  },
+  "Execuções com evidência": {
+    "en-US": "Runs with evidence",
+    "de-DE": "Ausführungen mit Nachweis"
+  },
+  "Execuções registradas": {
+    "en-US": "Recorded runs",
+    "de-DE": "Erfasste Ausführungen"
+  },
+  "Falhas": {
+    "en-US": "Failures",
+    "de-DE": "Fehler"
+  },
+  "IPv4 observados": {
+    "en-US": "Observed IPv4 addresses",
+    "de-DE": "Beobachtete IPv4-Adressen"
+  },
+  "Incertos": {
+    "en-US": "Uncertain",
+    "de-DE": "Ungewiss"
+  },
+  "Incidentes ativos": {
+    "en-US": "Active incidents",
+    "de-DE": "Aktive Vorfälle"
+  },
+  "Incidentes resolvidos": {
+    "en-US": "Resolved incidents",
+    "de-DE": "Behobene Vorfälle"
+  },
+  "Incidentes sintéticos": {
+    "en-US": "Synthetic incidents",
+    "de-DE": "Synthetische Vorfälle"
+  },
+  "Jornadas cadastradas": {
+    "en-US": "Registered journeys",
+    "de-DE": "Registrierte Abläufe"
+  },
+  "Jornadas com evidência": {
+    "en-US": "Journeys with evidence",
+    "de-DE": "Abläufe mit Nachweis"
+  },
+  "Mediana HTTPS": {
+    "en-US": "HTTPS median",
+    "de-DE": "HTTPS-Median"
+  },
+  "Medições": {
+    "en-US": "Observations",
+    "de-DE": "Messungen"
+  },
+  "Medições agregadas": {
+    "en-US": "Aggregated observations",
+    "de-DE": "Aggregierte Messungen"
+  },
+  "Medições completas": {
+    "en-US": "Complete observations",
+    "de-DE": "Vollständige Messungen"
+  },
+  "Medições elegíveis": {
+    "en-US": "Eligible observations",
+    "de-DE": "Geeignete Messungen"
+  },
+  "Na fila": {
+    "en-US": "Queued",
+    "de-DE": "In Warteschlange"
+  },
+  "Sem fases coletadas": {
+    "en-US": "No phases collected",
+    "de-DE": "Keine Phasen erfasst"
+  },
+  "Validade observada": {
+    "en-US": "Observed validity",
+    "de-DE": "Beobachtete Gültigkeit"
+  },
+  "Ações": {
+    "en-US": "Actions",
+    "de-DE": "Aktionen"
+  },
+  "Domínio": {
+    "en-US": "Domain",
+    "de-DE": "Domain"
+  },
+  "Nome": {
+    "en-US": "Name",
+    "de-DE": "Name"
+  },
+  "Cliente": {
+    "en-US": "Customer",
+    "de-DE": "Kunde"
+  },
+  "Usuário": {
+    "en-US": "User",
+    "de-DE": "Benutzer"
+  },
+  "Duração": {
+    "en-US": "Duration",
+    "de-DE": "Dauer"
+  },
+  "Última verificação": {
+    "en-US": "Last check",
+    "de-DE": "Letzte Prüfung"
+  },
+  "Último resultado": {
+    "en-US": "Last result",
+    "de-DE": "Letztes Ergebnis"
+  },
+  "Nenhum registro encontrado.": {
+    "en-US": "No records found.",
+    "de-DE": "Keine Einträge gefunden."
+  },
+  "Editar": {
+    "en-US": "Edit",
+    "de-DE": "Bearbeiten"
+  },
+  "Pausar": {
+    "en-US": "Pause",
+    "de-DE": "Pausieren"
+  },
+  "Reativar": {
+    "en-US": "Reactivate",
+    "de-DE": "Reaktivieren"
+  },
+  "Baixar relatório PDF": {
+    "en-US": "Download PDF report",
+    "de-DE": "PDF-Bericht herunterladen"
+  },
+  "Período": {
+    "en-US": "Period",
+    "de-DE": "Zeitraum"
+  },
+  "1 hora": {
+    "en-US": "1 hour",
+    "de-DE": "1 Stunde"
+  },
+  "24 horas": {
+    "en-US": "24 hours",
+    "de-DE": "24 Stunden"
+  },
+  "7 dias": {
+    "en-US": "7 days",
+    "de-DE": "7 Tage"
+  },
+  "30 dias": {
+    "en-US": "30 days",
+    "de-DE": "30 Tage"
+  },
+  "Relatório HTTPS em PDF": {
+    "en-US": "HTTPS PDF report",
+    "de-DE": "HTTPS-PDF-Bericht"
+  },
+  "Operação HTTPS real": {
+    "en-US": "Real HTTPS operation",
+    "de-DE": "Echter HTTPS-Betrieb"
+  },
+  "Fila de incidentes sintéticos": {
+    "en-US": "Synthetic incident queue",
+    "de-DE": "Warteschlange synthetischer Vorfälle"
+  },
+  "Carteira de jornadas sintéticas": {
+    "en-US": "Synthetic journey portfolio",
+    "de-DE": "Portfolio synthetischer Abläufe"
+  },
+  "Resultados por faixa": {
+    "en-US": "Results by interval",
+    "de-DE": "Ergebnisse nach Intervall"
+  },
+  "Latência das respostas 2xx": {
+    "en-US": "Latency of 2xx responses",
+    "de-DE": "Latenz der 2xx-Antworten"
+  },
+  "Distribuição dos resultados": {
+    "en-US": "Result distribution",
+    "de-DE": "Ergebnisverteilung"
+  },
+  "Diagnóstico": {
+    "en-US": "Diagnosis",
+    "de-DE": "Diagnose"
+  },
+  "Diagnóstico de degradação": {
+    "en-US": "Degradation diagnosis",
+    "de-DE": "Verschlechterungsdiagnose"
+  },
+  "Certificado TLS": {
+    "en-US": "TLS certificate",
+    "de-DE": "TLS-Zertifikat"
+  },
+  "Limites operacionais": {
+    "en-US": "Operational limits",
+    "de-DE": "Betriebsgrenzen"
+  },
+  "Retenção": {
+    "en-US": "Retention",
+    "de-DE": "Aufbewahrung"
+  },
+  "Histórico de execução": {
+    "en-US": "Run history",
+    "de-DE": "Ausführungsverlauf"
+  },
+  "Configurações de integrações": {
+    "en-US": "Integration settings",
+    "de-DE": "Integrationseinstellungen"
+  },
+  "Preferências por monitor": {
+    "en-US": "Monitor preferences",
+    "de-DE": "Monitoreinstellungen"
+  },
+  "Últimas 100 verificações": {
+    "en-US": "Last 100 checks",
+    "de-DE": "Letzte 100 Prüfungen"
+  },
+  "Últimas 100 notificações": {
+    "en-US": "Last 100 notifications",
+    "de-DE": "Letzte 100 Benachrichtigungen"
+  },
+  "Últimas 100 medições do período": {
+    "en-US": "Last 100 observations in period",
+    "de-DE": "Letzte 100 Messungen im Zeitraum"
+  },
+  "Worker desabilitado": {
+    "en-US": "Worker disabled",
+    "de-DE": "Worker deaktiviert"
+  },
+  "Aberto": {
+    "en-US": "Open",
+    "de-DE": "Offen"
+  },
+  "Em análise": {
+    "en-US": "Acknowledged",
+    "de-DE": "In Bearbeitung"
+  },
+  "Resolvido": {
+    "en-US": "Resolved",
+    "de-DE": "Behoben"
+  },
+  "Aprovado": {
+    "en-US": "Passed",
+    "de-DE": "Bestanden"
+  },
+  "Falhou": {
+    "en-US": "Failed",
+    "de-DE": "Fehlgeschlagen"
+  },
+  "Não executado": {
+    "en-US": "Not run",
+    "de-DE": "Nicht ausgeführt"
+  },
+  "Entrega confirmada": {
+    "en-US": "Delivery confirmed",
+    "de-DE": "Zustellung bestätigt"
+  },
+  "Entrega não observada": {
+    "en-US": "Delivery not observed",
+    "de-DE": "Zustellung nicht beobachtet"
+  },
+  "Entrega duplicada": {
+    "en-US": "Duplicate delivery",
+    "de-DE": "Doppelte Zustellung"
+  },
+  "Envio rejeitado": {
+    "en-US": "Submission rejected",
+    "de-DE": "Übermittlung abgelehnt"
+  },
+  "Configuração do portal": {
+    "en-US": "Portal settings",
+    "de-DE": "Portaleinstellungen"
+  },
+  "DQR · Administração do portal": {
+    "en-US": "DQR · Portal administration",
+    "de-DE": "DQR · Portalverwaltung"
+  },
+  "Defina a identidade da organização e conceda contas de consulta a clientes ativos.": {
+    "en-US": "Set organization branding and grant read-only accounts to active customers.",
+    "de-DE": "Organisationsmarke festlegen und aktiven Kunden Lesekonten gewähren."
+  },
+  "O acesso é restrito por cliente e por organização.": {
+    "en-US": "Access is restricted by customer and organization.",
+    "de-DE": "Zugriff ist nach Kunde und Organisation beschränkt."
+  },
+  "Contas de portal nunca recebem acesso operacional. A revogação é definitiva; para reativar, crie outra conta. O histórico anterior à vinculação permanece privado.": {
+    "en-US": "Portal accounts never have operational access. Revocation is permanent; create another account to restore access. History before assignment remains private.",
+    "de-DE": "Portalkonten erhalten keinen Betriebszugriff. Widerruf ist endgültig; für erneuten Zugriff ein neues Konto erstellen. Der Verlauf vor der Zuordnung bleibt privat."
+  },
+  "Marca da organização": {
+    "en-US": "Organization branding",
+    "de-DE": "Organisationsmarke"
+  },
+  "Nome comercial": {
+    "en-US": "Business name",
+    "de-DE": "Geschäftsname"
+  },
+  "Cor institucional": {
+    "en-US": "Brand color",
+    "de-DE": "Unternehmensfarbe"
+  },
+  "Escolha uma cor escura. Contraste mínimo de 4,5:1 sobre branco.": {
+    "en-US": "Choose a dark color. Minimum 4.5:1 contrast on white.",
+    "de-DE": "Dunkle Farbe wählen. Mindestkontrast 4,5:1 auf Weiß."
+  },
+  "Salvar marca": {
+    "en-US": "Save branding",
+    "de-DE": "Marke speichern"
+  },
+  "Criar conta de cliente": {
+    "en-US": "Create customer account",
+    "de-DE": "Kundenkonto erstellen"
+  },
+  "Senha inicial": {
+    "en-US": "Initial password",
+    "de-DE": "Anfangspasswort"
+  },
+  "Entregue a senha por canal seguro. Não é exibida novamente.": {
+    "en-US": "Share the password through a secure channel. It will not be displayed again.",
+    "de-DE": "Passwort über einen sicheren Kanal weitergeben. Es wird nicht erneut angezeigt."
+  },
+  "Criar conta restrita": {
+    "en-US": "Create restricted account",
+    "de-DE": "Beschränktes Konto erstellen"
+  },
+  "Contas de clientes": {
+    "en-US": "Customer accounts",
+    "de-DE": "Kundenkonten"
+  },
+  "Configuração local · Sem acesso público": {
+    "en-US": "Local configuration · No public access",
+    "de-DE": "Lokale Konfiguration · Kein öffentlicher Zugriff"
+  },
+  "Ação": {
+    "en-US": "Action",
+    "de-DE": "Aktion"
+  },
+  "Cliente arquivado": {
+    "en-US": "Archived customer",
+    "de-DE": "Archivierter Kunde"
+  },
+  "Revogado": {
+    "en-US": "Revoked",
+    "de-DE": "Widerrufen"
+  },
+  "Revogar": {
+    "en-US": "Revoke",
+    "de-DE": "Widerrufen"
+  },
+  "Nenhuma conta de cliente criada.": {
+    "en-US": "No customer accounts created.",
+    "de-DE": "Keine Kundenkonten erstellt."
+  },
+  "Processando…": {
+    "en-US": "Processing…",
+    "de-DE": "Wird verarbeitet…"
+  },
+  "Marca salva.": {
+    "en-US": "Branding saved.",
+    "de-DE": "Marke gespeichert."
+  },
+  "Conta de cliente criada.": {
+    "en-US": "Customer account created.",
+    "de-DE": "Kundenkonto erstellt."
+  },
+  "Revogar definitivamente esta conta e suas sessões?": {
+    "en-US": "Permanently revoke this account and its sessions?",
+    "de-DE": "Dieses Konto und seine Sitzungen endgültig widerrufen?"
+  },
+  "Conta revogada.": {
+    "en-US": "Account revoked.",
+    "de-DE": "Konto widerrufen."
+  },
+  "Sessão encerrada ou alterada.": {
+    "en-US": "Session ended or changed.",
+    "de-DE": "Sitzung beendet oder geändert."
+  },
+  "Falha na operação.": {
+    "en-US": "Operation failed.",
+    "de-DE": "Vorgang fehlgeschlagen."
+  },
+  "Workspace local": {
+    "en-US": "Local workspace",
+    "de-DE": "Lokaler Arbeitsbereich"
+  },
+  "Carregando workspace...": {
+    "en-US": "Loading workspace...",
+    "de-DE": "Arbeitsbereich wird geladen..."
+  },
+  "DQR - Operações digitais": {
+    "en-US": "DQR - Digital operations",
+    "de-DE": "DQR - Digitaler Betrieb"
+  },
+  "DQR · Operações digitais": {
+    "en-US": "DQR · Digital operations",
+    "de-DE": "DQR · Digitaler Betrieb"
+  },
+  "Alguns detalhes operacionais e mensagens técnicas permanecem em português.": {
+    "en-US": "Some operational details and technical messages remain in Portuguese.",
+    "de-DE": "Einige Betriebsdetails und technische Meldungen bleiben auf Portugiesisch."
+  },
+  "DQR | Operações digitais": {
+    "en-US": "DQR | Digital operations",
+    "de-DE": "DQR | Digitaler Betrieb"
+  },
+  "Workspace / Visão geral": {
+    "en-US": "Workspace / Overview",
+    "de-DE": "Arbeitsbereich / Übersicht"
+  }
+}
