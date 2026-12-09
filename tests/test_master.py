@@ -72,7 +72,7 @@ class MasterTests(unittest.TestCase):
             status,_,h=call('/api/login',{'username':'owner','password':PASSWORD,'code':totp(self.secret,self.step)});self.assertEqual(status,200)
             cookie=h['Set-Cookie'].split(';')[0];self.assertIn('HttpOnly',h['Set-Cookie']);csrf=json.loads(call('/api/session',cookie=cookie)[1])['csrf']
             self.assertEqual(call('/api/dashboard',cookie=cookie)[0],200);self.assertEqual(call('/api/availability',cookie=cookie)[0],404)
-            data={'slug':'agency','name':'Agency','username':'admin','password':PASSWORD,'confirmed':True,'code':totp(self.secret,self.step+1)}
+            data={'slug':'agency','name':'Agency','username':'admin','password':PASSWORD,'confirmed':True,'plan':'START_V1','state':'ACTIVE','ends':(datetime.now(timezone.utc)+timedelta(days=3)).date().isoformat(),'code':totp(self.secret,self.step+1)}
             self.assertEqual(call('/api/organizations',data,cookie)[0],403)
             self.assertEqual(call('/api/organizations',{**data,'confirmed':False},cookie,csrf)[0],400)
             with exclusive(self.catalog.path):self.assertEqual(call('/api/organizations',data,cookie,csrf)[0],409)

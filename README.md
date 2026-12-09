@@ -414,4 +414,9 @@ Veja [infra/README.md](infra/README.md): Docker Compose local (sem Browser Engin
 
 ## v0.21.1 — Master Control Center
 
-Painel administrativo global independente em [`master/`](master/README.md). Inicialize a identidade Master com MFA usando `python3 -B -m master.server --create-owner master` e inicie com `python3 -B -m master.server` (http://localhost:8097). Mantenha o workspace em http://127.0.0.1:8095. Consultas agregadas funcionam simultaneamente; alterações de catálogo/contrato exigem workspace parado. A operação pública permanece bloqueada. Consulte o README do Master para backup, restrições e rollback.
+Painel administrativo global independente em [`master/`](master/README.md). Inicialize a identidade Master com MFA usando `python3 -B -m master.server --create-owner master` e inicie com `python3 -B -m master.server` (http://localhost:8097). Mantenha o workspace em http://127.0.0.1:8095. Consultas agregadas funcionam simultaneamente; a partir de v0.21.2, o cadastro e as alterações de contrato também podem ocorrer com ambos os servidores atualizados em execução. A operação pública permanece bloqueada. Consulte o README do Master para backup, restrições e rollback.
+
+
+## v0.21.2 — Onboarding pelo Master
+
+Cadastro com plano e contrato inicial (ativo ou trial), carregamento dinâmico de organizações e alteração contratual sem reiniciar o workspace. O modo local mantém o limite de três organizações. A primeira identidade Master continua provisionada uma única vez pelo terminal com MFA; não existe registro público. Backup e manutenção continuam offline. Leia [master/README.md](master/README.md) antes da atualização.

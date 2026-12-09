@@ -34,16 +34,24 @@ def private_dir(path):
 
 
 @contextmanager
-def exclusive(path):
+def _lock(path, shared=False):
     fd = os.open(str(path)+'.lock', os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK, 0o600)
     try:
         s = os.fstat(fd)
         if not stat.S_ISREG(s.st_mode) or s.st_uid != os.getuid() or s.st_nlink != 1:
             raise ValueError('Lock inválido.')
-        fcntl.flock(fd, fcntl.LOCK_EX|fcntl.LOCK_NB)
+        fcntl.flock(fd, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX)|fcntl.LOCK_NB)
         yield
     finally:
         os.close(fd)
+
+
+def exclusive(path):
+    return _lock(path)
+
+
+def shared(path):
+    return _lock(path, shared=True)
 
 
 class Catalog:
@@ -77,11 +85,11 @@ class Catalog:
             if row['slug']==key: return row
         raise ValueError('Organização não cadastrada.')
 
-    def create(self, key, name, provision):
+    def create(self, key, name, provision, *, online=False):
         key=slug(key)
         if not isinstance(name,str) or not 1<=len(name.strip())<=80 or not name.strip().isprintable():
             raise ValueError('Nome inválido.')
-        with exclusive(self.path), self.connect(self.path) as c:
+        with (shared if online else exclusive)(self.path), self.connect(self.path) as c:
             c.execute('BEGIN IMMEDIATE')
             if c.execute('SELECT 1 FROM organizations WHERE slug=?',(key,)).fetchone(): raise ValueError('Organização existente.')
             if c.execute('SELECT count(*) FROM organizations').fetchone()[0]>=MAX_ORGS: raise ValueError('Limite local de 3 organizações.')

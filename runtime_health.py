@@ -4,6 +4,8 @@ import sqlite3
 
 def ready(server):
     contexts = tuple(server.organizations.values()) if hasattr(server, 'organizations') else (server,)
+    registry=getattr(server,'organizations',None)
+    if registry is not None and hasattr(registry,'ready') and not registry.ready(): return False
     if not contexts:
         return False
     try:

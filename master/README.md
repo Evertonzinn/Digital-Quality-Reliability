@@ -1,4 +1,4 @@
-# DQR Master v0.21.1 — controle local
+# DQR Master v0.21.2 — controle local
 
 Pasta e processo independentes. Não há exposição pública. Use o workspace em `http://127.0.0.1:8095` e o Master em `http://localhost:8097` (Host e Origin exatos). Cookies não têm Secure neste laboratório HTTP. Não use proxy público. A identidade Master não existe nos bancos dos clientes: `master/data/master.sqlite3` e sua chave `.key` são separados. Uma conta proprietária, MFA obrigatório, uma sessão ativa, expiração após 15 minutos ociosos ou quatro horas. A mesma identidade não serve para o workspace. Não execute como root.
 
@@ -15,7 +15,11 @@ Abra `http://localhost:8097`. O workspace pode rodar em outro terminal durante c
 
 ## Alterações administrativas
 
-Pare o workspace e quaisquer serviços de manutenção antes de criar organização ou editar contrato. O backend usa os locks existentes e recusa alterações com os bancos ativos; mantenha o Master aberto. Selecione a organização, confira plano/estado/vencimento e confirme com **um novo código MFA**. Reinicie o workspace para carregar o catálogo atualizado. O limite experimental de três organizações permanece; a nova conta da agência é criada no modo LOCAL sem MFA inicial. Não há exclusão de organização. Contratos reutilizam as regras atuais de revisão, trial e downgrade; não efetuam cobranças. Auditoria registra intenção e resultado, nunca senha/código. Se INTENT não tiver resultado, confira o catálogo/contrato antes de repetir; a auditoria e a transação de negócio estão em bancos diferentes.
+Com os dois servidores atualizados e em execução, abra **Organizações e contratos → Nova organização**. Informe identificador, nome, administrador inicial, senha, plano, situação inicial (ativo ou trial) e vencimento UTC. Confirme com **um novo código MFA**. O contrato é gravado antes de publicar a organização no catálogo; a conta entra vazia. O workspace consulta o catálogo a cada dois segundos, inicializa o novo contexto e seus workers (exceto no modo `--no-background-workers`), sem reiniciar os demais. Aguarde o carregamento antes do primeiro login. Readiness fica indisponível enquanto o catálogo registrado não estiver completamente carregado. Se houver falha de carga, confira os logs locais; não recrie o cadastro.
+
+Use **Editar contrato** para ativar, renovar, alterar plano ou marcar inadimplente/cancelado. As mudanças são transacionais, com revisão otimista e MFA. A suspensão comercial impede novas tentativas HTTPS e novas ativações de monitor; tentativas já reservadas podem terminar. Não bloqueia login, consulta ao histórico, Browser ou envio de notificações previamente enfileiradas. Não há cobrança real. O limite experimental de três organizações (incluindo `local`) permanece. Não há exclusão, alteração de slug ou descarregamento dinâmico de organizações. A conta inicial da agência não tem MFA; configure-a posteriormente conforme a política de segurança antes da produção.
+
+O processo do workspace usa um lock exclusivo próprio e locks compartilhados de catálogo/bancos; os comandos de backup, retenção e manutenção offline continuam exigindo locks exclusivos e não podem correr simultaneamente. Os contratos usam `BEGIN IMMEDIATE` e verificação de revisão. Versões anteriores não suportam esse protocolo; atualize ambos os servidores juntos. A auditoria registra intenção e resultado, nunca senha/código. Se INTENT não tiver resultado, confira o catálogo/contrato antes de repetir. Uma falha de provisionamento pode deixar arquivos não registrados para revisão offline; não serão adotados automaticamente.
 
 ## Backup e rollback
 

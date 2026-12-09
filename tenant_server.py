@@ -2,8 +2,10 @@
 import argparse
 import getpass
 import json
+import logging
 import os
 import signal
+import sqlite3
 import threading
 from contextlib import ExitStack
 from pathlib import Path
@@ -11,7 +13,7 @@ from types import SimpleNamespace
 from http.server import ThreadingHTTPServer
 from server import ROOT, Store, connect, AuthenticatedHandler, LabServer, Auth, Scheduler, NotificationWorker
 from auth import ROLES, new_totp_secret, matching_step
-from tenancy import Catalog, exclusive
+from tenancy import Catalog, exclusive, shared
 import time
 
 
@@ -26,28 +28,98 @@ def provision(db, username, role, mfa):
     os.chmod(db,0o600)
 
 
-def contexts(catalog, stack):
+def check_environment():
     # Legacy process-wide destinations cannot safely belong to multiple tenants.
     if any(k.startswith(('DQR_SMTP_','DQR_TELEGRAM_','DQR_WEBHOOK_')) for k in os.environ):
         raise ValueError('Remova variáveis globais de notificações; configure cada monitor na interface.')
-    result={}; browser_lock=threading.Lock()
-    for row in catalog.list():
-        key=row['slug']; db=catalog.database(key)
-        stack.enter_context(exclusive(db))
-        if key!='local' and not db.is_file(): raise ValueError('Banco da organização ausente: '+key)
-        auth=Auth(db,connect); os.chmod(db,0o600)
-        # Never silently recreate a missing non-default tenant database.
-        if key!='local':
-            with connect(db) as c:
-                if not c.execute('SELECT 1 FROM auth_users WHERE active=1 AND role=\'ADMIN\'').fetchone():
-                    raise ValueError('Organização sem administrador ativo: '+key)
-        lab=LabServer(); stack.callback(lab.server_close)
-        thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
-        stack.callback(thread.join); stack.callback(lab.shutdown)
-        store=Store(db,f'http://127.0.0.1:{lab.server_port}')
-        store.browser.lock=browser_lock
-        result[key]=SimpleNamespace(slug=key,name=row['name'],auth=auth,store=store)
-    return result
+
+
+def context_for(catalog, row, stack, browser_lock, *, online=False):
+    key=row['slug']; db=catalog.database(key)
+    stack.enter_context((shared if online else exclusive)(db))
+    if key!='local' and not db.is_file(): raise ValueError('Banco da organização ausente: '+key)
+    auth=Auth(db,connect); os.chmod(db,0o600)
+    if key!='local':
+        with connect(db) as c:
+            if not c.execute("SELECT 1 FROM auth_users WHERE active=1 AND role='ADMIN'").fetchone():
+                raise ValueError('Organização sem administrador ativo: '+key)
+    lab=LabServer(); stack.callback(lab.server_close)
+    thread=threading.Thread(target=lab.serve_forever,daemon=True); thread.start()
+    stack.callback(thread.join); stack.callback(lab.shutdown)
+    store=Store(db,f'http://127.0.0.1:{lab.server_port}')
+    store.browser.lock=browser_lock
+    return SimpleNamespace(slug=key,name=row['name'],auth=auth,store=store)
+
+
+def contexts(catalog, stack):
+    """Offline/test bootstrap with exclusive per-database locks."""
+    check_environment()
+    browser_lock=threading.Lock()
+    return {row['slug']:context_for(catalog,row,stack,browser_lock) for row in catalog.list()}
+
+
+class RuntimeOrganizations:
+    """Append-only live registry. Publish context only after fully initialized.
+
+    The caller holds a shared catalog lock and a separate exclusive runtime lock.
+    Only this thread adds contexts; no dynamic unload, deletion or worker restart.
+    """
+    def __init__(self,catalog,background=True,interval=2):
+        check_environment()
+        self.catalog=catalog; self.background=background; self.interval=interval
+        self.browser_lock=threading.Lock(); self.stopping=threading.Event()
+        self.lock=threading.Lock(); self.items={}; self.workers=[]; self.resources=ExitStack()
+        self.healthy=False
+        self.thread=threading.Thread(target=self._loop,name='dqr-organizations')
+
+    def get(self,key):
+        with self.lock: return self.items.get(key)
+
+    def values(self):
+        with self.lock: return tuple(self.items.values())
+
+    def ready(self):
+        try: expected={r['slug'] for r in self.catalog.list()}
+        except (ValueError,OSError,sqlite3.Error): return False
+        with self.lock:
+            return self.healthy and expected==set(self.items) and self.thread.is_alive() and all(w.thread.is_alive() for w in self.workers)
+
+    def refresh(self):
+        rows=self.catalog.list()
+        with self.lock:
+            if not set(self.items).issubset({r['slug'] for r in rows}):
+                raise ValueError('Remoção de organização em execução não suportada.')
+        for row in rows:
+            if self.stopping.is_set(): return
+            if self.get(row['slug']) is not None: continue
+            with ExitStack() as pending:
+                org=context_for(self.catalog,row,pending,self.browser_lock,online=True)
+                workers=[]
+                if self.background:
+                    for worker in (Scheduler(org.store.availability),NotificationWorker(org.store.availability)):
+                        worker.start(); pending.callback(worker.stop); workers.append(worker)
+                self.resources.callback(pending.pop_all().close)
+                with self.lock:
+                    self.items[row['slug']]=org; self.workers.extend(workers)
+        with self.lock: self.healthy=True
+
+    def _loop(self):
+        while not self.stopping.wait(self.interval):
+            try: self.refresh()
+            except Exception:
+                with self.lock: self.healthy=False
+                logging.exception('Falha na atualização do catálogo DQR')
+
+    def start(self):
+        try:
+            self.refresh(); self.thread.start()
+        except BaseException:
+            self.resources.close(); raise
+
+    def stop(self):
+        self.stopping.set()
+        if self.thread.is_alive(): self.thread.join()
+        self.resources.close()
 
 
 def main():
@@ -77,15 +149,12 @@ def main():
                 with exclusive(db): provision(db,a.create_user,a.role,a.mfa)
             return
         with ExitStack() as stack:
-            stack.enter_context(exclusive(catalog.path))
-            orgs=contexts(catalog,stack)
+            stack.enter_context(exclusive(catalog.path.with_name("workspace-runtime.sqlite3")))
+            stack.enter_context(shared(catalog.path))
+            orgs=RuntimeOrganizations(catalog,background=not a.no_background_workers)
+            orgs.start(); stack.callback(orgs.stop)
             with ThreadingHTTPServer(('0.0.0.0' if a.container_listen else '127.0.0.1',a.port),AuthenticatedHandler) as server:
                 server.organizations=orgs
-                server.background_workers=[]
-                if not a.no_background_workers:
-                    for org in orgs.values():
-                        for worker in (Scheduler(org.store.availability),NotificationWorker(org.store.availability)):
-                            worker.start(); stack.callback(worker.stop); server.background_workers.append(worker)
                 print(json.dumps({'event':'dqr_started','mode':'container-staging' if a.container_listen else 'local','port':server.server_port,'background_workers':not a.no_background_workers}),flush=True)
                 try: server.serve_forever()
                 except KeyboardInterrupt: pass

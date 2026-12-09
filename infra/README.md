@@ -55,7 +55,7 @@ Não habilite inicialização automática antes da homologação. Parada: `syste
 
 ## D. Backup e ensaio de recuperação offline
 
-Encerre o servidor/serviço/contêiner antes de operar. O backup exige catálogo e bancos já inicializados. Não copia logs, caches, locks ou arquivos arbitrários. Valida SQLite, FKs e credenciais cifradas das organizações. A restauração cria uma pasta **nova**, revoga sessões copiadas e não inicia workers. A cópia contém as chaves de criptografia junto dos bancos: trate todo o backup como segredo, restrinja acesso (0700/0600), cifre a mídia antes de transportar e não envie ao GitHub. SHA-256 detecta alteração acidental, não é assinatura contra adulteração maliciosa. Se falhar, o diretório parcial é mantido e não deve ser adotado.
+Encerre o servidor/serviço/contêiner e o Master antes de operar. O backup exige catálogo e bancos já inicializados. Não copia logs, caches, locks ou arquivos arbitrários. Valida SQLite, FKs e credenciais cifradas das organizações. A restauração cria uma pasta **nova**, revoga sessões copiadas e não inicia workers. A cópia contém as chaves de criptografia junto dos bancos: trate todo o backup como segredo, restrinja acesso (0700/0600), cifre a mídia antes de transportar e não envie ao GitHub. SHA-256 detecta alteração acidental, não é assinatura contra adulteração maliciosa. Se falhar, o diretório parcial é mantido e não deve ser adotado.
 
 ```bash
 install -d -m 700 "$HOME/backups"
