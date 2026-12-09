@@ -401,3 +401,9 @@ States: trial (once, max 14 days), active, past due, cancelled, expired (derived
 - Relatórios preservam o UTC e apresentam formatação regional de datas/números; títulos, recomendações e metodologia usam o idioma persistido. A recomendação original do axe-core continua no idioma da ferramenta.
 - **Limites:** a tela pré-login, mensagens de erro da API e detalhes/formulários operacionais ainda têm textos em português. A cobertura internacional do workspace é parcial, e não houve homologação linguística independente nem em Firefox real. A prévia offline continua em português. A arquitetura experimental continua local; nenhuma integração ou cobrança internacional foi habilitada.
 - Backup: encerre o servidor e copie a pasta `data` inteira, incluindo chaves, antes de atualizar. A migração apenas cria `organization_locale` e preserva os dados. Para rollback de código, use o fluxo de revert do PR; a tabela adicional não modifica os contratos nem as tabelas existentes. Não apague chaves/bancos.
+
+## v0.20.1 — Workspace Redesign
+
+Visão geral orientada a monitores HTTPS reais, resultados recentes e incidentes confirmados. O laboratório permanece separado. Navegação agrupada com rolagem independente; configurações administrativas no cabeçalho; estilos compartilhados responsivos. Nenhuma alteração de banco, endpoints ou contratos. O indicador de últimos resultados 2xx usa somente monitores ativos com uma medição registrada, não representa SLA.
+
+Validação: 129 testes Python e 16 contratos Node; prévia vazia renderizada em Chromium a 1366×768 e 390×844 e dashboard com respostas de API simuladas, sem rede externa. Homologação no Firefox do operador pendente.

@@ -1374,5 +1374,133 @@
   "Workspace / Visão geral": {
     "en-US": "Workspace / Overview",
     "de-DE": "Arbeitsbereich / Übersicht"
+  },
+  "Monitoramento": {
+    "en-US": "Monitoring",
+    "de-DE": "Monitoring"
+  },
+  "Qualidade digital": {
+    "en-US": "Digital quality",
+    "de-DE": "Digitale Qualität"
+  },
+  "Administração": {
+    "en-US": "Administration",
+    "de-DE": "Verwaltung"
+  },
+  "Laboratório": {
+    "en-US": "Laboratory",
+    "de-DE": "Labor"
+  },
+  "CONFIABILIDADE DIGITAL": {
+    "en-US": "DIGITAL RELIABILITY",
+    "de-DE": "DIGITALE ZUVERLÄSSIGKEIT"
+  },
+  "Acompanhe a saúde observada dos seus serviços digitais.": {
+    "en-US": "Track the observed health of your digital services.",
+    "de-DE": "Überwachen Sie den beobachteten Zustand Ihrer digitalen Dienste."
+  },
+  "pausados": {
+    "en-US": "paused",
+    "de-DE": "pausiert"
+  },
+  "Últimos resultados 2xx": {
+    "en-US": "Latest 2xx results",
+    "de-DE": "Letzte 2xx-Ergebnisse"
+  },
+  "Monitores ativos com medição": {
+    "en-US": "Active monitors with a measurement",
+    "de-DE": "Aktive Monitore mit Messung"
+  },
+  "Incidentes HTTPS ativos": {
+    "en-US": "Active HTTPS incidents",
+    "de-DE": "Aktive HTTPS-Vorfälle"
+  },
+  "Ocorrências confirmadas": {
+    "en-US": "Confirmed incidents",
+    "de-DE": "Bestätigte Vorfälle"
+  },
+  "Medições armazenadas": {
+    "en-US": "Stored measurements",
+    "de-DE": "Gespeicherte Messungen"
+  },
+  "Histórico bruto HTTPS": {
+    "en-US": "Raw HTTPS history",
+    "de-DE": "HTTPS-Rohhistorie"
+  },
+  "Ver monitores": {
+    "en-US": "View monitors",
+    "de-DE": "Monitore anzeigen"
+  },
+  "Incidentes em aberto": {
+    "en-US": "Open incidents",
+    "de-DE": "Offene Vorfälle"
+  },
+  "Ver incidentes": {
+    "en-US": "View incidents",
+    "de-DE": "Vorfälle anzeigen"
+  },
+  "Ver detalhes": {
+    "en-US": "View details",
+    "de-DE": "Details anzeigen"
+  },
+  "Nenhum monitor ativo": {
+    "en-US": "No active monitors",
+    "de-DE": "Keine aktiven Monitore"
+  },
+  "Cadastre uma URL autorizada para começar.": {
+    "en-US": "Add an authorized URL to get started.",
+    "de-DE": "Fügen Sie eine autorisierte URL hinzu."
+  },
+  "Nenhum incidente HTTPS ativo": {
+    "en-US": "No active HTTPS incidents",
+    "de-DE": "Keine aktiven HTTPS-Vorfälle"
+  },
+  "Ausência de incidentes não comprova disponibilidade contínua.": {
+    "en-US": "Absence of incidents does not prove continuous availability.",
+    "de-DE": "Das Fehlen von Vorfällen belegt keine kontinuierliche Verfügbarkeit."
+  },
+  "Atividade recente": {
+    "en-US": "Recent activity",
+    "de-DE": "Letzte Aktivitäten"
+  },
+  "Sem medições HTTPS": {
+    "en-US": "No HTTPS measurements",
+    "de-DE": "Keine HTTPS-Messungen"
+  },
+  "As verificações aparecerão aqui após a execução.": {
+    "en-US": "Checks will appear here after execution.",
+    "de-DE": "Prüfungen erscheinen nach der Ausführung hier."
+  },
+  "Ver histórico": {
+    "en-US": "View history",
+    "de-DE": "Verlauf anzeigen"
+  },
+  "Laboratório de jornadas": {
+    "en-US": "Journey laboratory",
+    "de-DE": "Journey-Labor"
+  },
+  "jornadas sintéticas": {
+    "en-US": "synthetic journeys",
+    "de-DE": "synthetische Journeys"
+  },
+  "incidentes sintéticos": {
+    "en-US": "synthetic incidents",
+    "de-DE": "synthetische Vorfälle"
+  },
+  "Gerenciar jornadas": {
+    "en-US": "Manage journeys",
+    "de-DE": "Journeys verwalten"
+  },
+  "Resultados observados de um único ponto. Não representam uptime temporal, SLA ou disponibilidade global.": {
+    "en-US": "Observations from one monitoring point. Not time-based uptime, SLA or global availability.",
+    "de-DE": "Beobachtungen von einem Messpunkt. Keine zeitbasierte Verfügbarkeit, SLA oder globale Verfügbarkeit."
+  },
+  "Configurações ": {
+    "en-US": "Settings ",
+    "de-DE": "Einstellungen "
+  },
+  "Configurações do workspace": {
+    "en-US": "Workspace settings",
+    "de-DE": "Arbeitsbereich-Einstellungen"
   }
 }
