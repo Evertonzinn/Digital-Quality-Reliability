@@ -68,17 +68,17 @@ class Handler(BaseHTTPRequestHandler):
             if not hmac.compare_digest(session['csrf'],self.headers.get('X-DQR-Master-CSRF','')):return self.reply(403,{'error':'CSRF inválido.'})
             if self.path=='/api/logout':
                 identity.logout(self.token());return self.reply(200,{'ok':True},cookie=f'{COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
-            fields={'/api/organizations':{'slug','name','username','password','code','confirmed'},'/api/contracts':{'slug','plan','state','ends','revision','code','confirmed'}}
+            fields={'/api/organizations':{'slug','name','username','password','plan','state','ends','code','confirmed'},'/api/contracts':{'slug','plan','state','ends','revision','code','confirmed'}}
             if self.path not in fields:return self.reply(404,{'error':'Rota inexistente.'})
             if set(d)!=fields[self.path] or d['confirmed'] is not True:raise ValueError('Confirmação explícita obrigatória.')
             target=slug(d['slug']);action='CREATE_ORG' if self.path=='/api/organizations' else 'CHANGE_CONTRACT'
             if not identity.step_up(session,d['code']):return self.reply(403,{'error':'Informe um novo código MFA válido. Aguarde o próximo código se já foi usado.'})
             identity.audit(session['username'],action,target,'INTENT')
             try:
-                if action=='CREATE_ORG':operations.create_org(self.server.data_dir,target,d['name'],d['username'],d['password'])
+                if action=='CREATE_ORG':operations.create_org(self.server.data_dir,target,d['name'],d['username'],d['password'],d['plan'],d['state'],d['ends'])
                 else:operations.change_contract(self.server.data_dir,target,d['plan'],d['state'],d['ends'],d['revision'])
             except BlockingIOError:
-                identity.audit(session['username'],action,target,'BLOCKED');return self.reply(409,{'error':'Encerre o workspace e outras manutenções antes de alterar.'})
+                identity.audit(session['username'],action,target,'BLOCKED');return self.reply(409,{'error':'Manutenção exclusiva em andamento ou versão antiga do workspace. Confira o ambiente e tente novamente.'})
             except (ValueError,TypeError,sqlite3.Error,OSError):
                 identity.audit(session['username'],action,target,'FAILED');return self.reply(409,{'error':'Operação recusada. Confira os campos, o limite de organizações e a revisão/limites do contrato.'})
             identity.audit(session['username'],action,target,'OK');return self.reply(200,{'ok':True})
