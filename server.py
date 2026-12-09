@@ -18,6 +18,7 @@ from reports import report_data, pdf_report
 from browser_engine import BrowserEngine
 import conversion
 import portfolio
+import locale_config
 from auth import Auth, ROLES, new_totp_secret, matching_step
 from secure_http import secured
 
@@ -70,7 +71,8 @@ class Store:
     def __init__(self,path,base,hosts=()):
         self.availability=Availability(path,connect,hosts)
         self.browser=BrowserEngine(self.availability)
-        with connect(path) as c: portfolio.initialize(c)
+        with connect(path) as c:
+            portfolio.initialize(c); locale_config.initialize(c)
         self.path=path; self.base=base; self.lock=threading.RLock()
         with connect(path) as c:
             c.executescript('''CREATE TABLE IF NOT EXISTS journeys(id INTEGER PRIMARY KEY, name TEXT NOT NULL, client TEXT NOT NULL, mode TEXT NOT NULL, created_at TEXT NOT NULL);

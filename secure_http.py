@@ -6,11 +6,12 @@ import sqlite3
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import urlsplit, parse_qs
 import portal
+import locale_config
 from pathlib import Path
 from auth import can_post, TOKEN
 from tenancy import SLUG, DEFAULT
 
-AUDIT_ROUTES={'/api/portal/admin/brand','/api/portal/admin/accounts','/api/portal/admin/revoke','/api/auth/logout','/api/journeys','/api/conversion/checks','/api/conversion/checks/archive','/api/conversion/challenges','/api/conversion/receipt','/api/portfolio/clients','/api/portfolio/assign','/api/portfolio/archive','/api/browser/run','/api/availability/monitors','/api/availability/monitors/rename','/api/availability/monitors/state','/api/availability/monitors/schedule','/api/availability/notifications/integrations','/api/availability/notifications/preferences','/api/availability/notifications/test','/api/availability/incidents/ack','/api/availability/run'}
+AUDIT_ROUTES={'/api/locale','/api/portal/admin/brand','/api/portal/admin/accounts','/api/portal/admin/revoke','/api/auth/logout','/api/journeys','/api/conversion/checks','/api/conversion/checks/archive','/api/conversion/challenges','/api/conversion/receipt','/api/portfolio/clients','/api/portfolio/assign','/api/portfolio/archive','/api/browser/run','/api/availability/monitors','/api/availability/monitors/rename','/api/availability/monitors/state','/api/availability/monitors/schedule','/api/availability/notifications/integrations','/api/availability/notifications/preferences','/api/availability/notifications/test','/api/availability/incidents/ack','/api/availability/run'}
 
 
 def secured(handler):
@@ -51,7 +52,13 @@ def secured(handler):
             result=self.context.auth.session(self.session_token())
             if result and self.tenant_mode():
                 result.update(organization=self.context.slug,organization_name=self.context.name)
+            if result:
+                with self.context.auth.connect(self.context.auth.db) as c: result['locale']=locale_config.get(c)
             return result
+
+        def localized_page(self,file,locale):
+            source=(Path(__file__).resolve().parent/'frontend'/file).read_text(encoding='utf-8')
+            return self.reply(200,locale_config.localize_html(source,locale).encode(),'text/html; charset=utf-8')
 
         def origin_ok(self):
             return self.headers.get('Origin') in (f'http://127.0.0.1:{self.server.server_port}',f'http://localhost:{self.server.server_port}')
@@ -81,6 +88,10 @@ def secured(handler):
                 ROOT=Path(__file__).resolve().parent
                 file='login.html' if path=='/' else 'login.js'
                 return self.reply(200,(ROOT/'frontend'/file).read_bytes(),'text/html; charset=utf-8' if path=='/' else 'text/javascript; charset=utf-8')
+            if path=='/i18n.js':
+                catalog=json.dumps(locale_config.CATALOG,ensure_ascii=True)
+                body='globalThis.DQR_I18N='+catalog+';'
+                return self.reply(200,body.encode(),'text/javascript; charset=utf-8')
             if path=='/style.css': return super().do_GET()
             if path=='/api/health': return self.reply(200,{'status':'UP'})
             if not session: return self.reply(401,{'error':'Autenticação necessária.'})
@@ -92,7 +103,8 @@ def secured(handler):
             # legacy APIs, direct evidence URLs, and future operational routes.
             if session.get('client_id') is not None:
                 try:
-                    if path in ('/','/portal.js'):
+                    if path=='/': return self.localized_page('portal.html',session['locale'])
+                    if path=='/portal.js':
                         root=Path(__file__).resolve().parent/'frontend'
                         return self.reply(200,(root/('portal.html' if path=='/' else 'portal.js')).read_bytes(),'text/html; charset=utf-8' if path=='/' else 'text/javascript; charset=utf-8')
                     if path=='/api/portal/dashboard' and not urlsplit(self.path).query:
@@ -116,6 +128,7 @@ def secured(handler):
                 if path=='/api/portal/admin':
                     try: return self.reply(200,portal.administration(self.context.store.availability))
                     except (sqlite3.Error,ValueError): return self.reply(500,{'error':'Falha de leitura.'})
+                if path=='/portal-admin': return self.localized_page('portal-admin.html',session['locale'])
                 root=Path(__file__).resolve().parent/'frontend'
                 return self.reply(200,(root/('portal-admin.html' if path=='/portal-admin' else 'portal-admin.js')).read_bytes(),'text/html; charset=utf-8' if path=='/portal-admin' else 'text/javascript; charset=utf-8')
             if self.tenant_mode() and re.fullmatch(r'/api/browser/[0-9]{1,9}/screenshot',path):
@@ -132,8 +145,10 @@ def secured(handler):
                             c.execute('BEGIN')
                             return self.reply(200,billing.snapshot(c))
                     except (sqlite3.Error,ValueError): return self.reply(500,{'error':'Falha de leitura comercial.'})
+                if path=='/billing': return self.localized_page('billing.html',session['locale'])
                 root=Path(__file__).resolve().parent/'frontend'
                 return self.reply(200,(root/('billing.html' if path=='/billing' else 'billing.js')).read_bytes(),'text/html; charset=utf-8' if path=='/billing' else 'text/javascript; charset=utf-8')
+            if path=='/': return self.localized_page('index.html',session['locale'])
             if path=='/api/maintenance':
                 if session['role']!='ADMIN': return self.reply(403,{'error':'Acesso negado.'})
                 if urlsplit(self.path).query: return self.reply(400,{'error':'Parâmetros não permitidos.'})
@@ -180,6 +195,18 @@ def secured(handler):
                 self.context.auth.logout(token)
                 self.session_cookie=f'{self.cookie_name()}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'
                 return self.reply(200,{'ok':True})
+            if path=='/api/locale':
+                if session['role']!='ADMIN': return self.reply(403,{'error':'Acesso negado.'})
+                if self.headers.get_content_type()!='application/json': return self.reply(415,{'error':'JSON obrigatório.'})
+                try:
+                    n=int(self.headers.get('Content-Length','0'))
+                    if not 0<n<=128: raise ValueError('Corpo inválido.')
+                    d=json.loads(self.rfile.read(n))
+                    if not isinstance(d,dict) or set(d)!={'locale'}: raise ValueError('Informe somente o idioma.')
+                    locale_config.save(self.context.store.availability,d['locale'])
+                    return self.reply(200,{'ok':True})
+                except (ValueError,UnicodeError,TypeError): return self.reply(400,{'error':'Idioma inválido.'})
+                except sqlite3.Error: return self.reply(500,{'error':'Falha de persistência.'})
             if path in ('/api/portal/admin/brand','/api/portal/admin/accounts','/api/portal/admin/revoke'):
                 if session['role']!='ADMIN': return self.reply(403,{'error':'Acesso negado.'})
                 if self.headers.get_content_type()!='application/json': return self.reply(415,{'error':'JSON obrigatório.'})
