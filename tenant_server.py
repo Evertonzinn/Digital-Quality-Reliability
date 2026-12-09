@@ -1,6 +1,7 @@
 """Local multi-organization server. One authenticated listener, separate tenant DBs."""
 import argparse
 import getpass
+import json
 import os
 import signal
 import threading
@@ -52,9 +53,17 @@ def contexts(catalog, stack):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--data-dir',type=Path,default=ROOT/'data'); p.add_argument('--port',type=int,default=8095)
+    p.add_argument('--container-listen',action='store_true',help='Escuta interna do contêiner; use publicação apenas em loopback.')
+    p.add_argument('--no-background-workers',action='store_true',help='Homologação: não inicia agendadores ou notificações automáticas.')
     group=p.add_mutually_exclusive_group(); group.add_argument('--list',action='store_true'); group.add_argument('--create-org'); group.add_argument('--create-user');
     p.add_argument('--org',default='local'); p.add_argument('--name'); p.add_argument('--admin',default='admin'); p.add_argument('--role',choices=ROLES,default='ADMIN'); p.add_argument('--mfa',action='store_true'); a=p.parse_args()
+    if a.container_listen and os.environ.get('DQR_CONTAINER_STAGING')!='1': p.error('--container-listen exige DQR_CONTAINER_STAGING=1; não exponha o servidor.')
     os.umask(0o077)
+    def stop_signal(signum, frame):
+        signal.signal(signal.SIGINT,signal.SIG_IGN)
+        signal.signal(signal.SIGTERM,signal.SIG_IGN)
+        raise KeyboardInterrupt
+    previous={sig:signal.signal(sig,stop_signal) for sig in (signal.SIGINT,signal.SIGTERM)}
     try:
         catalog=Catalog(a.data_dir,connect)
         if a.list:
@@ -70,14 +79,20 @@ def main():
         with ExitStack() as stack:
             stack.enter_context(exclusive(catalog.path))
             orgs=contexts(catalog,stack)
-            with ThreadingHTTPServer(('127.0.0.1',a.port),AuthenticatedHandler) as server:
+            with ThreadingHTTPServer(('0.0.0.0' if a.container_listen else '127.0.0.1',a.port),AuthenticatedHandler) as server:
                 server.organizations=orgs
-                for org in orgs.values():
-                    for worker in (Scheduler(org.store.availability),NotificationWorker(org.store.availability)):
-                        worker.start(); stack.callback(worker.stop)
-                print(f'DQR organizações: http://127.0.0.1:{server.server_port}',flush=True)
+                server.background_workers=[]
+                if not a.no_background_workers:
+                    for org in orgs.values():
+                        for worker in (Scheduler(org.store.availability),NotificationWorker(org.store.availability)):
+                            worker.start(); stack.callback(worker.stop); server.background_workers.append(worker)
+                print(json.dumps({'event':'dqr_started','mode':'container-staging' if a.container_listen else 'local','port':server.server_port,'background_workers':not a.no_background_workers}),flush=True)
                 try: server.serve_forever()
-                except KeyboardInterrupt: signal.signal(signal.SIGINT,signal.SIG_IGN)
+                except KeyboardInterrupt: pass
+        print(json.dumps({'event':'dqr_stopped'}),flush=True)
+    except KeyboardInterrupt: pass
     except (ValueError,OSError) as exc: p.exit(1,str(exc)+'\n')
+    finally:
+        for sig,handler in previous.items(): signal.signal(sig,handler)
 
 if __name__=='__main__': main()

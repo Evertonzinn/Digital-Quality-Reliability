@@ -94,6 +94,10 @@ def secured(handler):
                 return self.reply(200,body.encode(),'text/javascript; charset=utf-8')
             if path=='/style.css': return super().do_GET()
             if path=='/api/health': return self.reply(200,{'status':'UP'})
+            if path=='/api/ready':
+                from runtime_health import ready
+                ok=ready(self.server)
+                return self.reply(200 if ok else 503,{'status':'READY' if ok else 'NOT_READY'})
             if not session: return self.reply(401,{'error':'Autenticação necessária.'})
             if path=='/api/auth/session': return self.reply(200,session)
             expected=self.headers.get('X-DQR-Organization')

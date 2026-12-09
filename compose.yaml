@@ -1,0 +1,39 @@
+# Staging only. Docker Engine >= 28 required for loopback publishing fix.
+services:
+  dqr:
+    build:
+      context: .
+      args:
+        DQR_UID: "${DQR_UID:?Export DQR_UID from id -u}"
+        DQR_GID: "${DQR_GID:?Export DQR_GID from id -g}"
+    image: dqr-homolog:0.21
+    init: true
+    ports:
+      - "127.0.0.1:8095:8095"
+    volumes:
+      - type: bind
+        source: "${DQR_STAGING_DATA:?Set a separate staging data directory}"
+        target: /data
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+    stop_grace_period: 90s
+    restart: "no"
+    healthcheck:
+      test: [CMD, python3, -B, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8095/api/ready', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"

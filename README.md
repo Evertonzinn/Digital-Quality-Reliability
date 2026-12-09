@@ -407,3 +407,7 @@ States: trial (once, max 14 days), active, past due, cancelled, expired (derived
 Visão geral orientada a monitores HTTPS reais, resultados recentes e incidentes confirmados. O laboratório permanece separado. Navegação agrupada com rolagem independente; configurações administrativas no cabeçalho; estilos compartilhados responsivos. Nenhuma alteração de banco, endpoints ou contratos. O indicador de últimos resultados 2xx usa somente monitores ativos com uma medição registrada, não representa SLA.
 
 Validação: 129 testes Python e 16 contratos Node; prévia vazia renderizada em Chromium a 1366×768 e 390×844 e dashboard com respostas de API simuladas, sem rede externa. Homologação no Firefox do operador pendente.
+
+## v0.21 — Infraestrutura de homologação
+
+Veja [infra/README.md](infra/README.md): Docker Compose local (sem Browser Engine ou workers automáticos), systemd opcional, readiness, logs de ciclo de vida e backup/restauração de organizações em pasta independente. `python3 -B tenant_server.py` continua compatível; `--no-background-workers` desliga a execução automática. A publicação pública permanece bloqueada. PostgreSQL, proxy TLS seguro, isolamento de workers e auditoria de produção ainda são pendentes.

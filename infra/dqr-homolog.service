@@ -1,0 +1,24 @@
+[Unit]
+Description=DQR local homologation (no automatic external checks)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/projetos/Digital-Quality-Reliability
+ExecStart=/usr/bin/python3 -B tenant_server.py --data-dir %h/.local/share/dqr-homolog --no-background-workers
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=90s
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=%h/.local/share/dqr-homolog
+RestrictSUIDSGID=yes
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=128
+
+[Install]
+WantedBy=default.target
